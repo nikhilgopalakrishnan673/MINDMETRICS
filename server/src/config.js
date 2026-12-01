@@ -22,7 +22,7 @@ export function loadConfig(overrides = {}) {
     isProduction,
     port: number("PORT", 4000),
     jwtSecret: required("JWT_SECRET", 32),
-    clientOrigins: (process.env.CLIENT_ORIGIN || "http://localhost:5173").split(",").map((s) => s.trim()).filter(Boolean),
+    clientOrigins: (process.env.CLIENT_ORIGIN || "http://localhost:5173,http://localhost:4173").split(",").map((s) => s.trim()).filter(Boolean),
     accessTokenMinutes: number("ACCESS_TOKEN_MINUTES", 15),
     refreshTokenDays: number("REFRESH_TOKEN_DAYS", 30),
     trustProxy: number("TRUST_PROXY", 0),

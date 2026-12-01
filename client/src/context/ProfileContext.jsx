@@ -1,23 +1,46 @@
-// The logged-in trader's name and email (from the login screen).
-import { createContext, useCallback, useContext, useMemo, useState } from "react";
-import * as profileService from "../services/profileService.js";
+// The signed-in trader: their name and email, and the actions that change the session.
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { createContext, useCallback, useContext, useEffect, useMemo } from "react";
+import { onSessionEnded } from "../api/client.js";
+import * as api from "../api/endpoints.js";
+import { ME_KEY } from "../api/queryClient.js";
 
 const ProfileContext = createContext(null);
 
 export function ProfileProvider({ children }) {
-  const [profile, setProfile] = useState(() => profileService.getProfile());
+  const queryClient = useQueryClient();
+  const { data: profile = null, isPending, error, refetch } = useQuery({ queryKey: ME_KEY, queryFn: api.fetchMe, staleTime: Infinity });
 
-  const logIn = useCallback((details) => {
-    profileService.saveProfile(details);
-    setProfile(profileService.getProfile());
-  }, []);
+  /** Switches account, dropping everything cached for the previous one. */
+  const setAccount = useCallback(
+    (user) => {
+      queryClient.setQueryData(ME_KEY, user);
+      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== ME_KEY[0] });
+    },
+    [queryClient],
+  );
 
-  const logOut = useCallback(() => {
-    profileService.clearProfile();
-    setProfile(null);
-  }, []);
+  useEffect(() => {
+    onSessionEnded(() => {
+      if (queryClient.getQueryData(ME_KEY)) setAccount(null);
+    });
+  }, [queryClient, setAccount]);
 
-  const value = useMemo(() => ({ profile, logIn, logOut }), [profile, logIn, logOut]);
+  const logIn = useCallback(async (details) => setAccount(await api.login(details)), [setAccount]);
+  const register = useCallback(async (details) => setAccount(await api.register(details)), [setAccount]);
+  const logOut = useCallback(async () => {
+    await api.logout();
+    setAccount(null);
+  }, [setAccount]);
+  const saveProfile = useCallback(
+    async (details) => queryClient.setQueryData(ME_KEY, await api.updateProfile(details)),
+    [queryClient],
+  );
+
+  const value = useMemo(
+    () => ({ profile, loading: isPending, error: profile ? null : error, retry: refetch, logIn, register, logOut, saveProfile }),
+    [profile, isPending, error, refetch, logIn, register, logOut, saveProfile],
+  );
   return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;
 }
 

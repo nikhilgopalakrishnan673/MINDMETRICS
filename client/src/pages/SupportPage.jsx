@@ -1,23 +1,22 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import { supportSchema } from "@mm/shared/schemas/support.js";
+import { SUPPORT_TOPICS } from "@mm/shared/utils/validation.js";
 import { useRef, useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
+import { sendSupportMessage } from "../api/endpoints.js";
 import Field from "../components/common/Field.jsx";
 import PageHeader from "../components/layout/PageHeader.jsx";
 import { SUPPORT_EMAIL } from "../config.js";
 import { useProfile } from "../context/ProfileContext.jsx";
 import { useToast } from "../context/ToastContext.jsx";
-import { SUPPORT_IS_CONNECTED, submitSupportMessage } from "../services/supportService.js";
-import { EMAIL_PATTERN } from "../utils/format.js";
 
-const TOPICS = [
-  ["Account", "Login, profile, plan"],
-  ["Trade log", "Missing or wrong entries"],
-  ["Dashboard", "Stats look off"],
-  ["Something else", "Ideas, feedback"],
-];
+// One description per topic in SUPPORT_TOPICS.
+const TOPIC_HINTS = ["Login, profile, plan", "Missing or wrong entries", "Stats look off", "Ideas, feedback"];
 
 const FAQ = [
   ["How is profit factor calculated?", "Total won divided by total lost, using closed trades only. Running trades are left out."],
   ["Why isn’t a trade on my calendar?", "Only closed trades show. A trade marked RUNNING appears under Open positions until you close it."],
-  ["Where are my trades saved?", "In this browser’s local storage. They stay after a refresh, but they don’t sync to other browsers or devices, and clearing site data removes them."],
+  ["Where are my trades saved?", "In your account on our server, so they’re there wherever you log in. Deleting a trade removes it from your account."],
 ];
 
 function FaqItem({ question, answer }) {
@@ -31,39 +30,34 @@ function FaqItem({ question, answer }) {
   );
 }
 
-const emptyMessage = (profile) => ({ topic: TOPICS[0][0], name: profile?.name ?? "", email: profile?.email ?? "", subject: "", message: "", screenshot: null });
+const emptyMessage = (profile) => ({ topic: SUPPORT_TOPICS[0], name: profile?.name ?? "", email: profile?.email ?? "", subject: "", message: "" });
 
 export default function SupportPage() {
   const { profile } = useProfile();
   const { showToast } = useToast();
-  const [form, setForm] = useState(() => emptyMessage(profile));
-  const [errors, setErrors] = useState({});
-  const [sending, setSending] = useState(false);
+  const [screenshot, setScreenshot] = useState(null); // only its file name is sent
   const fileInput = useRef(null);
+  const {
+    register,
+    handleSubmit,
+    control,
+    setValue,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm({ resolver: zodResolver(supportSchema), defaultValues: emptyMessage(profile) });
+  const topic = useWatch({ control, name: "topic" });
 
-  const setField = (field, value) => {
-    setForm((f) => ({ ...f, [field]: value }));
-    setErrors((e) => ({ ...e, [field]: undefined }));
-  };
-
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-    const found = {};
-    if (form.email.trim() && !EMAIL_PATTERN.test(form.email.trim())) found.email = "Enter a valid email, like you@example.com.";
-    if (!form.message.trim()) found.message = "Write a message so we know what happened.";
-    if (Object.keys(found).length) return setErrors(found);
-
-    setSending(true);
+  const submit = handleSubmit(async (values) => {
     try {
-      await submitSupportMessage({ ...form, name: form.name.trim(), email: form.email.trim(), message: form.message.trim(), screenshot: form.screenshot?.name ?? null });
-      showToast(SUPPORT_IS_CONNECTED ? "Message sent. We’ll reply by email." : "Message saved in this browser. Support isn’t connected yet, so it wasn’t sent.");
-      setForm(emptyMessage(profile));
+      await sendSupportMessage({ ...values, screenshotName: screenshot?.name.slice(-255) ?? null });
+      showToast("Message received. Thanks for telling us.");
+      reset(emptyMessage(profile));
+      setScreenshot(null);
       if (fileInput.current) fileInput.current.value = "";
     } catch (error) {
       showToast(error.message, "error");
     }
-    setSending(false);
-  };
+  });
 
   const copyEmail = () => {
     navigator.clipboard?.writeText(SUPPORT_EMAIL)
@@ -76,39 +70,39 @@ export default function SupportPage() {
       <PageHeader title="Support" subtitle="Tell us what’s wrong and we’ll get back to you by email." />
       <div className="grid items-start gap-4 sm:gap-5 lg:grid-cols-[1.4fr_1fr]">
         <section className="card">
-          <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit}>
+          <form className="flex flex-col gap-4" noValidate onSubmit={submit}>
             <Field label="What is it about?">
               <div className="grid gap-2 sm:grid-cols-2" role="group">
-                {TOPICS.map(([topic, description]) => (
-                  <button key={topic} type="button" aria-pressed={form.topic === topic} onClick={() => setField("topic", topic)}
+                {SUPPORT_TOPICS.map((option, i) => (
+                  <button key={option} type="button" aria-pressed={topic === option} onClick={() => setValue("topic", option)}
                     className="cursor-pointer rounded-[10px] border border-line bg-bg p-3 text-left aria-pressed:border-accent aria-pressed:bg-accent/10">
-                    <b className="block text-[0.8125rem]">{topic}</b><span className="text-xs text-muted">{description}</span>
+                    <b className="block text-[0.8125rem]">{option}</b><span className="text-xs text-muted">{TOPIC_HINTS[i]}</span>
                   </button>
                 ))}
               </div>
             </Field>
             <div className="grid gap-4 sm:grid-cols-2 sm:gap-3.5">
-              <Field label="Name" htmlFor="s-name">
-                <input className="input" id="s-name" autoComplete="name" placeholder="Your name" value={form.name} onChange={(e) => setField("name", e.target.value)} />
+              <Field label="Name" htmlFor="s-name" error={errors.name?.message}>
+                <input className={`input ${errors.name ? "border-loss" : ""}`} id="s-name" autoComplete="name" placeholder="Your name" {...register("name")} />
               </Field>
-              <Field label="Email" htmlFor="s-email" error={errors.email}>
-                <input className={`input ${errors.email ? "border-loss" : ""}`} id="s-email" type="email" autoComplete="email" placeholder="you@example.com" value={form.email} onChange={(e) => setField("email", e.target.value)} />
+              <Field label="Email" htmlFor="s-email" error={errors.email?.message}>
+                <input className={`input ${errors.email ? "border-loss" : ""}`} id="s-email" type="email" autoComplete="email" placeholder="you@example.com" {...register("email")} />
               </Field>
             </div>
-            <Field label="Subject" htmlFor="s-subj">
-              <input className="input" id="s-subj" placeholder="e.g. Calendar shows the wrong day" value={form.subject} onChange={(e) => setField("subject", e.target.value)} />
+            <Field label="Subject" htmlFor="s-subj" error={errors.subject?.message}>
+              <input className={`input ${errors.subject ? "border-loss" : ""}`} id="s-subj" placeholder="e.g. Calendar shows the wrong day" {...register("subject")} />
             </Field>
-            <Field label="Message" htmlFor="s-msg" error={errors.message}>
-              <textarea className={`input min-h-[110px] resize-y ${errors.message ? "border-loss" : ""}`} id="s-msg" placeholder="What happened, and what did you expect?" value={form.message} onChange={(e) => setField("message", e.target.value)} />
+            <Field label="Message" htmlFor="s-msg" error={errors.message?.message}>
+              <textarea className={`input min-h-[110px] resize-y ${errors.message ? "border-loss" : ""}`} id="s-msg" placeholder="What happened, and what did you expect?" {...register("message")} />
             </Field>
             <Field label="Screenshot (optional)">
               <label className="cursor-pointer rounded-[10px] border border-dashed border-line p-4 text-center text-[0.8125rem]" htmlFor="s-file">
-                {form.screenshot ? <>Attached: <b>{form.screenshot.name}</b> · <u>change</u></> : <>Drop an image or <u>browse</u></>}
+                {screenshot ? <>Attached: <b>{screenshot.name}</b> · <u>change</u></> : <>Drop an image or <u>browse</u></>}
               </label>
-              <input ref={fileInput} id="s-file" type="file" accept="image/*" hidden onChange={(e) => setField("screenshot", e.target.files[0] ?? null)} />
+              <input ref={fileInput} id="s-file" type="file" accept="image/*" hidden onChange={(e) => setScreenshot(e.target.files[0] ?? null)} />
             </Field>
             <div className="flex justify-end">
-              <button className="btn btn-primary w-full disabled:opacity-60 sm:w-auto" type="submit" disabled={sending}>{sending ? "Sending…" : "Send message"}</button>
+              <button className="btn btn-primary w-full disabled:opacity-60 sm:w-auto" type="submit" disabled={isSubmitting}>{isSubmitting ? "Sending…" : "Send message"}</button>
             </div>
           </form>
         </section>

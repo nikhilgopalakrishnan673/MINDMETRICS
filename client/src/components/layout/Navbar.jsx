@@ -1,6 +1,7 @@
 // Site header: logo, page links, "Log trade" button, account avatar.
 // Below 768px the links move into a menu opened by the menu button.
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router";
 import { useProfile } from "../../context/ProfileContext.jsx";
 import { useTradePanel } from "../../context/TradePanelContext.jsx";
 import { useEscapeKey } from "../../hooks/useEscapeKey.js";
@@ -36,27 +37,27 @@ export default function Navbar({ route }) {
   return (
     <header className="sticky top-[env(safe-area-inset-top,0px)] z-30 border-b border-line bg-bg/90 backdrop-blur-md">
       <div className="gutter mx-auto flex max-w-page items-center gap-3 py-3.5 md:gap-4 md:py-[22px] lg:gap-6 2xl:max-w-page-wide">
-        <a className="-my-2 flex items-center py-2 text-base text-fg no-underline" href="#home" aria-label="MIND METRICS, home">
+        <Link className="-my-2 flex items-center py-2 text-base text-fg no-underline" to="/" aria-label="MIND METRICS, home">
           <Brand />
-        </a>
+        </Link>
         <nav className="hidden min-w-0 flex-1 gap-1 md:flex" aria-label="Main">
           {NAV_ITEMS.map((item) => (
-            <a
+            <Link
               key={item.route}
-              href={`#${item.route}`}
+              to={`/${item.route}`}
               aria-current={route === item.route ? "page" : undefined}
               className="rounded-[9px] px-2.5 py-2 text-[0.9375rem] font-medium whitespace-nowrap lg:px-3.5 text-muted no-underline hover:bg-surface hover:text-fg aria-[current=page]:bg-surface-2 aria-[current=page]:text-fg"
             >
               {item.label}
-            </a>
+            </Link>
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-2 sm:gap-2.5 md:ml-0">
           <button className="btn btn-primary px-3 sm:px-3.5" type="button" onClick={() => { closeMenu(); openNewTrade(); }}>
             <span aria-hidden="true">+</span> Log<span className="hidden sm:inline"> trade</span>
           </button>
-          <a
-            href="#login"
+          <Link
+            to="/login"
             title={profile ? `Account: ${profile.name}` : "Log in"}
             aria-label={profile ? `Account: ${profile.name}` : "Log in"}
             className="grid size-10 place-items-center rounded-full border border-line bg-surface-2 text-xs font-semibold text-muted no-underline lg:size-[30px]"
@@ -67,7 +68,7 @@ export default function Navbar({ route }) {
                 <path d="M2 12.5c.6-2.3 2.6-3.5 5-3.5s4.4 1.2 5 3.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
               </svg>
             )}
-          </a>
+          </Link>
           <button
             type="button"
             className="grid size-10 cursor-pointer place-items-center rounded-[9px] border border-line bg-surface text-fg md:hidden"
@@ -84,15 +85,15 @@ export default function Navbar({ route }) {
       </div>
       <nav id="mobile-menu" className="gutter border-t border-line pt-2 pb-3 md:hidden" aria-label="Main" hidden={!menuOpen}>
         {NAV_ITEMS.map((item) => (
-          <a
+          <Link
             key={item.route}
-            href={`#${item.route}`}
+            to={`/${item.route}`}
             aria-current={route === item.route ? "page" : undefined}
             onClick={closeMenu}
             className="flex min-h-12 items-center rounded-[9px] px-3 text-base font-medium text-muted no-underline aria-[current=page]:bg-surface-2 aria-[current=page]:text-fg"
           >
             {item.label}
-          </a>
+          </Link>
         ))}
       </nav>
     </header>

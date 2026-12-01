@@ -1,15 +1,28 @@
 // Opens the side panel for logging, editing or viewing a trade from anywhere in the app.
-import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router";
 import TradeDetails from "../components/trades/TradeDetails.jsx";
 import TradeForm from "../components/trades/TradeForm.jsx";
+import { useProfile } from "./ProfileContext.jsx";
 
 const TradePanelContext = createContext(null);
 
 export function TradePanelProvider({ children }) {
   // null | { mode: "new", defaults } | { mode: "edit", tradeId } | { mode: "details", tradeId }
   const [panel, setPanel] = useState(null);
+  const { profile } = useProfile();
+  const navigate = useNavigate();
+  const signedIn = !!profile;
 
-  const openNewTrade = useCallback((defaults = {}) => setPanel({ mode: "new", defaults }), []);
+  // A panel left open must not survive a logout or an expired session.
+  useEffect(() => {
+    if (!signedIn) setPanel(null);
+  }, [signedIn]);
+
+  const openNewTrade = useCallback(
+    (defaults = {}) => (signedIn ? setPanel({ mode: "new", defaults }) : navigate("/login")),
+    [signedIn, navigate],
+  );
   const openEditTrade = useCallback((tradeId) => setPanel({ mode: "edit", tradeId }), []);
   const openTradeDetails = useCallback((tradeId) => setPanel({ mode: "details", tradeId }), []);
   const closePanel = useCallback(() => setPanel(null), []);
@@ -22,9 +35,9 @@ export function TradePanelProvider({ children }) {
   return (
     <TradePanelContext.Provider value={value}>
       {children}
-      {panel?.mode === "new" && <TradeForm key="new" defaults={panel.defaults} onClose={closePanel} />}
-      {panel?.mode === "edit" && <TradeForm key={panel.tradeId} tradeId={panel.tradeId} onClose={closePanel} />}
-      {panel?.mode === "details" && (
+      {signedIn && panel?.mode === "new" && <TradeForm key="new" defaults={panel.defaults} onClose={closePanel} />}
+      {signedIn && panel?.mode === "edit" && <TradeForm key={panel.tradeId} tradeId={panel.tradeId} onClose={closePanel} />}
+      {signedIn && panel?.mode === "details" && (
         <TradeDetails tradeId={panel.tradeId} onClose={closePanel} onEdit={() => openEditTrade(panel.tradeId)} />
       )}
     </TradePanelContext.Provider>

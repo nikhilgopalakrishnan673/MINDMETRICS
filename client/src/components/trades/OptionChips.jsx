@@ -1,6 +1,7 @@
 // Chip and button groups used in the trade form.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { CUSTOM_OPTION_COPY } from "@mm/shared/constants/journalOptions.js";
+import { MAX_OPTION_LENGTH } from "@mm/shared/utils/validation.js";
 
 const SELECTED_TONE = {
   BUY: "aria-pressed:text-profit",
@@ -70,17 +71,22 @@ export function ChipGroup({ options, value, onChange, isRemovable, onRemove, add
 
 /**
  * "+ Custom …" chip that turns into a text box. Enter or leaving the box adds the option; Esc cancels.
- * `onAdd(text)` returns an error message to show, or nothing when it worked.
+ * `onAdd(text)` resolves to an error message to show, or nothing when it worked.
  */
 export function AddOptionChip({ optionKey, onAdd }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const copy = CUSTOM_OPTION_COPY[optionKey];
+  // Enter and leaving the box can both fire while a save is still on its way.
+  const busy = useRef(false);
 
-  const finish = (keep) => {
+  const finish = async (keep) => {
+    if (busy.current) return;
     if (keep && text.trim()) {
-      const problem = onAdd(text.trim().replace(/\s+/g, " "));
+      busy.current = true;
+      const problem = await onAdd(text.trim().replace(/\s+/g, " "));
+      busy.current = false;
       if (problem) return setError(problem);
     }
     setEditing(false);
@@ -100,6 +106,7 @@ export function AddOptionChip({ optionKey, onAdd }) {
     <span className="inline-flex flex-col gap-1">
       <input
         autoFocus
+        maxLength={MAX_OPTION_LENGTH}
         className={`input w-[190px] rounded-full px-3 py-1.5 sm:py-1 sm:text-xs ${error ? "border-loss" : ""}`}
         placeholder={copy.placeholder}
         aria-label={copy.label}

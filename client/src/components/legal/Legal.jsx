@@ -1,5 +1,4 @@
 // Building blocks shared by the Terms and Privacy pages.
-// Do not add in-page anchor links (href="#section"): the router reads the URL hash as the page name.
 import { CONTACT_EMAIL, LEGAL_LAST_UPDATED } from "../../config.js";
 import PageHeader from "../layout/PageHeader.jsx";
 

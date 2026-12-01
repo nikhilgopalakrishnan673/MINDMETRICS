@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { Link } from "react-router";
 import EmptyState from "../components/common/EmptyState.jsx";
 import PageHeader from "../components/layout/PageHeader.jsx";
 import { useProfile } from "../context/ProfileContext.jsx";
@@ -8,7 +9,7 @@ import { formatMonth, getQuoteOfTheDay, greetingFor, marketStatus, startOfWeekIS
 import { formatMoney, formatPercent, plural, pnlClass } from "../utils/format.js";
 import { sumMoney, summarize, tradesBetween } from "@mm/shared/utils/stats.js";
 
-function ActionCard({ href, onClick, title, subtitle }) {
+function ActionCard({ to, onClick, title, subtitle }) {
   const content = (
     <>
       <div className="min-w-0"><b className="block">{title}</b><span className="block text-[0.8125rem] text-muted">{subtitle}</span></div>
@@ -18,7 +19,7 @@ function ActionCard({ href, onClick, title, subtitle }) {
   const className = "card flex w-full cursor-pointer items-center justify-between gap-3 text-left text-fg no-underline hover:border-faint";
   return onClick
     ? <button type="button" className={className} onClick={onClick}>{content}</button>
-    : <a className={className} href={href}>{content}</a>;
+    : <Link className={className} to={to}>{content}</Link>;
 }
 
 function MiniStat({ label, value, tone = "" }) {
@@ -88,8 +89,8 @@ export default function HomePage() {
         )}
         <div className="grid gap-4 sm:grid-cols-3 sm:gap-5 lg:col-span-2">
           <ActionCard onClick={() => openNewTrade()} title="Log a trade" subtitle="Add today’s entries" />
-          <ActionCard href="#dashboard" title="Open dashboard" subtitle="Win rate, calendar, open positions" />
-          <ActionCard href="#daily-stats" title="Daily stats" subtitle="Day by day breakdown" />
+          <ActionCard to="/dashboard" title="Open dashboard" subtitle="Win rate, calendar, open positions" />
+          <ActionCard to="/daily-stats" title="Daily stats" subtitle="Day by day breakdown" />
         </div>
       </div>
     </>

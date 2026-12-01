@@ -1,5 +1,6 @@
 // Site footer: logo and description on top, then one line with the links and the copyright.
 // Shown on every page except Login. Uses the slate navy from the palette so it sits apart from the page.
+import { Link } from "react-router";
 import Brand from "./Brand.jsx";
 
 const LINKS = [
@@ -17,11 +18,11 @@ export default function Footer({ route }) {
       <div className="gutter mx-auto max-w-page 2xl:max-w-page-wide">
         {/* Row 1: brand and description */}
         <div className="py-5 md:py-6">
-          <a className="-my-2 inline-flex items-center py-2 text-lg text-bg no-underline" href="#home" aria-label="MIND METRICS, home">
+          <Link className="-my-2 inline-flex items-center py-2 text-lg text-bg no-underline" to="/" aria-label="MIND METRICS, home">
             <Brand />
-          </a>
+          </Link>
           <p className="mt-2 max-w-xl text-[0.9375rem] leading-relaxed text-bg/70">
-            A personal trading journal for logging trades and tracking P&amp;L, win rate and profit factor. Your data stays in your browser.
+            A personal trading journal for logging trades and tracking P&amp;L, win rate and profit factor. Your data is saved to your account.
           </p>
         </div>
 
@@ -29,9 +30,9 @@ export default function Footer({ route }) {
         <div className="flex flex-wrap items-center justify-between gap-x-6 border-t border-bg/15 py-1.5">
           <nav className="flex flex-wrap gap-x-4 sm:gap-x-6" aria-label="Footer">
             {LINKS.map((item) => (
-              <a key={item.route} className={LINK} href={`#${item.route}`} aria-current={route === item.route ? "page" : undefined}>
+              <Link key={item.route} className={LINK} to={`/${item.route}`} aria-current={route === item.route ? "page" : undefined}>
                 {item.label}
-              </a>
+              </Link>
             ))}
           </nav>
           <p className="py-1.5 text-[0.8125rem] text-bg/60">© {new Date().getFullYear()} MIND METRICS</p>

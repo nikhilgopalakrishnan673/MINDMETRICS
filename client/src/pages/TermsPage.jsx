@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import LegalDocument, { ContactDetails, List, P, Placeholder, Section } from "../components/legal/Legal.jsx";
 
 export default function TermsPage() {
@@ -10,17 +11,17 @@ export default function TermsPage() {
         </P>
         <P>
           By using the Service you agree to these Terms &amp; Conditions. If you do not agree, please do not use it. You should also read our{" "}
-          <a className="text-accent underline-offset-2 hover:underline" href="#privacy-policy">Privacy Policy</a>, which explains how your data is
+          <Link className="text-accent underline-offset-2 hover:underline" to="/privacy-policy">Privacy Policy</Link>, which explains how your data is
           handled.
         </P>
       </Section>
 
       <Section number={2} title="Platform usage and user responsibilities">
-        <P>The Service currently runs entirely in your web browser. This means:</P>
+        <P>The Service stores your records on a server, under an account protected by your password. This means:</P>
         <List>
-          <li>Your trades, profile and settings are saved in your browser’s local storage on your device. They are not stored on a server and do not sync between browsers or devices.</li>
-          <li>Clearing your browser’s site data, using a private window, or switching browsers or devices can remove or hide your records. You are responsible for keeping your own copies of anything you cannot afford to lose.</li>
-          <li>The log-in screen only remembers a name and email in your browser. It is not real authentication and does not protect your data. Anyone who can use your browser profile can see your records. You are responsible for keeping your device secure.</li>
+          <li>Your trades, profile and settings are saved to your account and are available wherever you log in.</li>
+          <li>You are responsible for keeping your password secret and your devices secure, and for logging out on shared computers. Anyone who can log in as you can see, change and delete your records.</li>
+          <li>There is currently no automatic password reset. You are responsible for keeping your own copies of anything you cannot afford to lose.</li>
           <li>You are responsible for the information you enter and for using the Service in line with the law that applies to you.</li>
         </List>
       </Section>
@@ -63,7 +64,7 @@ export default function TermsPage() {
         <P>
           The Service is provided “as is” and “as available”, without promises that it will be uninterrupted, error-free or suitable for a
           particular purpose. To the fullest extent permitted by law, we are not liable for any loss or damage arising from your use of the
-          Service. This includes trading losses, lost or corrupted records (for example after clearing browser data), and decisions you make
+          Service. This includes trading losses, lost or corrupted records, and decisions you make
           based on the statistics shown.
         </P>
         <P>Nothing in these terms limits any liability that cannot be limited by law.</P>
@@ -82,12 +83,12 @@ export default function TermsPage() {
 
       <Section number={8} title="Account termination">
         <P>
-          The Service does not currently have server-side accounts. You can stop using it at any time. Logging out removes the saved name and
-          email from your browser, and you can remove all remaining data by clearing this site’s data in your browser settings.
+          You can stop using the Service at any time. Logging out ends your session but keeps your account and records. To have your account
+          deleted, contact us.
         </P>
         <P>
           We may suspend or restrict access to the Service if these terms are broken or if we need to for legal or security reasons.{" "}
-          <Placeholder>describe notice period and process if accounts are introduced</Placeholder>
+          <Placeholder>describe notice period and process for suspending or closing accounts</Placeholder>
         </P>
       </Section>
 

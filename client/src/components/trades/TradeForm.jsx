@@ -1,11 +1,13 @@
 // "Log a trade" / "Edit trade" panel. Fields mirror the Notion "Trades Journal" columns, plus P&L ($).
-import { useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm, useWatch } from "react-hook-form";
 import { MARKET_CONDITIONS, RESULTS, TRADE_TYPES } from "@mm/shared/constants/journalOptions.js";
 import { useToast } from "../../context/ToastContext.jsx";
 import { useTrades } from "../../context/TradesContext.jsx";
+import { tradeSchema } from "../../forms/schemas.js";
 import { useCustomOptions } from "../../hooks/useCustomOptions.js";
 import { todayISO } from "@mm/shared/utils/dates.js";
-import { emptyTradeForm, parseAmount, tradeToForm, validateTradeForm } from "@mm/shared/utils/trade.js";
+import { emptyTradeForm, parseAmount, tradeToForm } from "@mm/shared/utils/trade.js";
 import Field from "../common/Field.jsx";
 import SidePanel from "../common/SidePanel.jsx";
 import { AddOptionChip, ChipGroup, SegmentedControl } from "./OptionChips.jsx";
@@ -21,17 +23,30 @@ export default function TradeForm({ tradeId, defaults, onClose }) {
   const options = useCustomOptions();
   const existing = tradeId ? trades.find((t) => t.id === tradeId) : null;
 
-  const [form, setForm] = useState(() => (existing ? tradeToForm(existing) : emptyTradeForm(defaults)));
-  const [errors, setErrors] = useState({});
-  const [saving, setSaving] = useState(false);
+  const {
+    control,
+    handleSubmit,
+    setValue,
+    getValues,
+    setError,
+    clearErrors,
+    formState: { errors: found, isSubmitting: saving },
+  } = useForm({
+    defaultValues: existing ? tradeToForm(existing) : emptyTradeForm(defaults),
+    resolver: zodResolver(tradeSchema({ existingTrades: trades, editingId: tradeId })),
+    reValidateMode: "onSubmit", // errors are checked again on Save, not while typing
+    shouldFocusError: false,
+  });
+  const form = useWatch({ control });
+  const errors = Object.fromEntries(Object.entries(found).map(([field, error]) => [field, error?.message]));
 
   const setField = (field, value) => {
-    setForm((current) => ({ ...current, [field]: value }));
-    setErrors((current) => ({ ...current, [field]: undefined, form: undefined }));
+    setValue(field, value);
+    clearErrors([field, "form"]);
   };
 
   // Adds a custom option, selects it, and returns an error message if it couldn't be saved.
-  const addCustomOption = (key, field, text) => {
+  const addCustomOption = async (key, field, text) => {
     let value = text;
     if (key === "risk") {
       const percent = parseAmount(text.replace("%", ""));
@@ -39,20 +54,21 @@ export default function TradeForm({ tradeId, defaults, onClose }) {
       value = `${+percent.toFixed(2)}%`;
     }
     try {
-      const saved = options.addOption(key, value);
-      setField(field, Array.isArray(form[field]) ? [...new Set([...form[field], saved])] : saved);
+      const saved = await options.addOption(key, value);
+      const current = getValues(field);
+      setField(field, Array.isArray(current) ? [...new Set([...current, saved])] : saved);
     } catch (error) {
       return error.message;
     }
   };
 
-  const removeCustomOption = (key, field, value) => {
+  const removeCustomOption = async (key, field, value) => {
     try {
-      options.removeOption(key, value);
+      await options.removeOption(key, value);
     } catch (error) {
       return showToast(error.message, "error");
     }
-    const current = form[field];
+    const current = getValues(field);
     if (Array.isArray(current)) setField(field, current.filter((v) => v !== value));
     else if (current === value) setField(field, options.optionsFor(key)[0]);
   };
@@ -66,23 +82,17 @@ export default function TradeForm({ tradeId, defaults, onClose }) {
     addControl: <AddOptionChip optionKey={key} onAdd={(text) => addCustomOption(key, field, text)} />,
   });
 
-  const handleSave = async () => {
-    if (saving) return;
-    const { errors: found, values } = validateTradeForm(form, { existingTrades: trades, editingId: tradeId });
-    if (!values) {
-      setErrors(found);
-      return;
-    }
-    setSaving(true);
+  const handleSave = handleSubmit(async (values) => {
     try {
       const trade = existing ? await editTrade(tradeId, values) : await addTrade(values);
       showToast(existing ? `Updated ${trade.pair} ${trade.type}` : `Saved ${trade.pair} ${trade.type}`);
       onClose();
     } catch (error) {
-      setSaving(false);
+      // Show the server's field messages under the fields as well as in a toast.
+      Object.entries(error.fields ?? {}).forEach(([field, message]) => setError(field, { message }));
       showToast(error.message, "error");
     }
-  };
+  });
 
   if (tradeId && !existing) {
     return (
@@ -101,7 +111,7 @@ export default function TradeForm({ tradeId, defaults, onClose }) {
       footer={
         <>
           <button className="btn flex-1 sm:flex-none" type="button" onClick={onClose}>Cancel</button>
-          <button className="btn btn-primary flex-1 disabled:opacity-60 sm:flex-none" type="button" onClick={handleSave} disabled={saving}>
+          <button className="btn btn-primary flex-1 disabled:opacity-60 sm:flex-none" type="button" onClick={() => !saving && handleSave()} disabled={saving}>
             {saving ? "Saving…" : existing ? "Save changes" : "Save trade"}
           </button>
         </>
@@ -136,7 +146,7 @@ export default function TradeForm({ tradeId, defaults, onClose }) {
       <Field label="Negative confluences">
         <ChipGroup {...customChips("neg", "negativeConfluences")} />
       </Field>
-      <Field label="Risk level" error={errors.riskLevel} hint="Your custom options are saved in this browser and show up every time you log a trade.">
+      <Field label="Risk level" error={errors.riskLevel} hint="Your custom options are saved to your account and show up every time you log a trade.">
         <ChipGroup {...customChips("risk", "riskLevel")} />
       </Field>
 

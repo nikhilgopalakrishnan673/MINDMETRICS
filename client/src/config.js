@@ -10,4 +10,4 @@ const isPlaceholder = SUPPORT_EMAIL.toLowerCase().endsWith("@yourjournal.app");
 export const CONTACT_EMAIL = looksLikeEmail && !isPlaceholder ? SUPPORT_EMAIL : null;
 
 // Shown at the top of the Terms and Privacy pages. Update it whenever you change either document.
-export const LEGAL_LAST_UPDATED = "24 November 2026";
+export const LEGAL_LAST_UPDATED = "1 December 2026";
