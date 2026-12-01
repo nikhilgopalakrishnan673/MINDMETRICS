@@ -3,6 +3,8 @@ import { z } from "zod";
 import { prisma } from "../db.js";
 import { createTrade, deleteTrade, getTrade, toDbDate, toTrade, tradeBody, updateTrade } from "../services/trades.js";
 import { dateRange } from "../lib/dateRange.js";
+import { removeFiles } from "../lib/storage.js";
+import imageRoutes from "./images.js";
 
 const listQuery = z.object({
   pair: z.string().max(12).optional(),
@@ -14,8 +16,9 @@ const listQuery = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50),
 });
 
-export default function tradeRoutes() {
+export default function tradeRoutes(storage) {
   const router = Router();
+  router.use("/:id/images", imageRoutes(storage));
 
   router.get("/", async (req, res) => {
     const { page, limit, pair, type, result, from, to } = listQuery.parse(req.query);
@@ -46,7 +49,7 @@ export default function tradeRoutes() {
   });
 
   router.delete("/:id", async (req, res) => {
-    await deleteTrade(req.userId, req.params.id);
+    await removeFiles(storage, await deleteTrade(req.userId, req.params.id));
     res.status(204).end();
   });
 

@@ -1,17 +1,20 @@
 // "Log a trade" / "Edit trade" panel. Fields mirror the Notion "Trades Journal" columns, plus P&L ($).
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { MARKET_CONDITIONS, RESULTS, TRADE_TYPES } from "@mm/shared/constants/journalOptions.js";
 import { useToast } from "../../context/ToastContext.jsx";
 import { useTrades } from "../../context/TradesContext.jsx";
 import { tradeSchema } from "../../forms/schemas.js";
 import { useCustomOptions } from "../../hooks/useCustomOptions.js";
+import { useTradeImages } from "../../hooks/useTradeImages.js";
 import { todayISO } from "@mm/shared/utils/dates.js";
 import { emptyTradeForm, parseAmount, tradeToForm } from "@mm/shared/utils/trade.js";
 import Field from "../common/Field.jsx";
 import SidePanel from "../common/SidePanel.jsx";
 import { AddOptionChip, ChipGroup, SegmentedControl } from "./OptionChips.jsx";
 import PairPicker from "./PairPicker.jsx";
+import PhotoField from "./PhotoField.jsx";
 
 /**
  * @param {{ tradeId?: string, defaults?: object, onClose: () => void }} props
@@ -22,6 +25,10 @@ export default function TradeForm({ tradeId, defaults, onClose }) {
   const { showToast } = useToast();
   const options = useCustomOptions();
   const existing = tradeId ? trades.find((t) => t.id === tradeId) : null;
+  const photos = useTradeImages(existing?.id);
+  // Photo changes wait for Save, so Cancel leaves the trade as it was.
+  const [newPhotos, setNewPhotos] = useState([]);
+  const [removedIds, setRemovedIds] = useState([]);
 
   const {
     control,
@@ -85,7 +92,10 @@ export default function TradeForm({ tradeId, defaults, onClose }) {
   const handleSave = handleSubmit(async (values) => {
     try {
       const trade = existing ? await editTrade(tradeId, values) : await addTrade(values);
-      showToast(existing ? `Updated ${trade.pair} ${trade.type}` : `Saved ${trade.pair} ${trade.type}`);
+      const saved = existing ? `Updated ${trade.pair} ${trade.type}` : `Saved ${trade.pair} ${trade.type}`;
+      // The trade is stored at this point, so a photo problem is reported without losing it.
+      const problem = await photos.apply(trade.id, { add: newPhotos, remove: removedIds });
+      showToast(problem ? `${saved}, but a photo change failed: ${problem}` : saved, problem ? "error" : "success");
       onClose();
     } catch (error) {
       // Show the server's field messages under the fields as well as in a toast.
@@ -178,6 +188,15 @@ export default function TradeForm({ tradeId, defaults, onClose }) {
         <textarea id="notes" className={`input min-h-[90px] resize-y ${errors.notes ? "border-loss" : ""}`}
           placeholder="What did you see? What would you repeat?" value={form.notes} onChange={(e) => setField("notes", e.target.value)} />
       </Field>
+      {photos.enabled && (
+        <PhotoField
+          saved={photos.images.filter((image) => !removedIds.includes(image.id))}
+          added={newPhotos}
+          onAdd={(files) => setNewPhotos((current) => [...current, ...files])}
+          onRemoveSaved={(id) => setRemovedIds((current) => [...current, id])}
+          onRemoveAdded={(file) => setNewPhotos((current) => current.filter((f) => f !== file))}
+        />
+      )}
     </SidePanel>
   );
 }

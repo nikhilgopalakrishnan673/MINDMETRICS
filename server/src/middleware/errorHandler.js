@@ -1,5 +1,6 @@
 // The one place errors become responses: { error: { message, fields? } }.
 import { Prisma } from "@prisma/client";
+import multer from "multer";
 import { ZodError } from "zod";
 import { HttpError } from "../lib/errors.js";
 
@@ -10,6 +11,10 @@ const fieldsFrom = (error) => {
 };
 
 function describe(error) {
+  if (error instanceof multer.MulterError) {
+    if (error.code === "LIMIT_FILE_SIZE") return [413, "Images must be 5 MB or smaller."];
+    return [400, "Upload one image at a time."];
+  }
   if (error instanceof HttpError) return [error.status, error.message, error.fields];
   if (error instanceof ZodError) {
     const fields = fieldsFrom(error);

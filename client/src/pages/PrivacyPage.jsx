@@ -13,6 +13,7 @@ export default function PrivacyPage() {
             last changed.
           </li>
           <li><b>Your own options:</b> any extra entry methods, confluences or risk levels you add.</li>
+          <li><b>Photos:</b> any images you attach to a trade, with their file names and sizes. Images are kept exactly as uploaded, including any details embedded in them.</li>
           <li>
             <b>Support messages:</b> the topic, name, email, subject and message you write, and the file name (not the contents) of any
             screenshot you pick.
@@ -40,6 +41,7 @@ export default function PrivacyPage() {
         <P>Your data is sent to our server and saved in its database.</P>
         <List>
           <li>Trades and your own options stay until you delete them or your account is deleted.</li>
+          <li>Photos are kept in file storage until you remove them or delete the trade they belong to.</li>
           <li>Your account stays until it is deleted.</li>
           <li>Support messages are stored in the database. No email is sent automatically.</li>
         </List>
@@ -66,8 +68,8 @@ export default function PrivacyPage() {
           served with the Service itself.
         </P>
         <P>
-          Your data is processed by the providers that host the application and its database (
-          <Placeholder>hosting and database provider names</Placeholder>). Like any website, they may receive technical details such as your IP
+          Your data is processed by the providers that host the application, its database and its photo storage (
+          <Placeholder>hosting, database and storage provider names</Placeholder>). Like any website, they may receive technical details such as your IP
           address. The server uses IP addresses briefly to limit repeated log-in and support requests.
         </P>
         <P>If an email service or other third party is added later, this policy must be updated first.</P>
@@ -75,7 +77,7 @@ export default function PrivacyPage() {
 
       <Section number={6} title="Data security and sharing">
         <P>
-          Passwords are hashed, log-in cookies are hidden from page scripts, and each account can only reach its own records. No system is
+          Passwords are hashed, log-in cookies are hidden from page scripts, and each account can only reach its own records. Photos are in private storage and open through links that expire after an hour; anyone you give such a link to can view that photo until it does. No system is
           perfectly secure, and the people who run the Service can access stored records.
         </P>
         <P>We do not sell your data or share it with anyone except the providers described above, or where the law requires it.</P>

@@ -36,4 +36,13 @@ export const fetchOptions = async () => (await request("/options")).options;
 export const createOption = async (body) => (await request("/options", { method: "POST", body })).option;
 export const deleteOption = (id) => request(`/options/${id}`, { method: "DELETE" });
 
+export const fetchFeatures = () => request("/features");
+export const fetchImages = async (tradeId) => (await request(`/trades/${tradeId}/images`)).images;
+export const uploadImage = (tradeId, file) => {
+  const body = new FormData();
+  body.append("image", file);
+  return request(`/trades/${tradeId}/images`, { method: "POST", body });
+};
+export const deleteImage = (tradeId, imageId) => request(`/trades/${tradeId}/images/${imageId}`, { method: "DELETE" });
+
 export const sendSupportMessage = (body) => request("/support", { method: "POST", body });

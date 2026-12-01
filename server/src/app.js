@@ -6,6 +6,7 @@ import cors from "cors";
 import express from "express";
 import helmet from "helmet";
 import { HttpError } from "./lib/errors.js";
+import { createStorage } from "./lib/storage.js";
 import { requireAuth } from "./middleware/auth.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { checkOrigin } from "./middleware/security.js";
@@ -18,10 +19,12 @@ import tradeRoutes from "./routes/trades.js";
 
 const CLIENT_DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../client/dist");
 
-export function createApp(config) {
+export function createApp(config, { storage = createStorage(config.s3) } = {}) {
   const app = express();
   app.set("trust proxy", config.trustProxy);
-  app.use(helmet());
+  // Photos load straight from storage through signed links, so its address must be allowed.
+  const imageSources = ["'self'", "data:", "blob:", ...(storage?.origins ?? [])];
+  app.use(helmet({ contentSecurityPolicy: { directives: { imgSrc: imageSources } } }));
   app.use(cors({ origin: config.clientOrigins, credentials: true }));
   app.use(express.json({ limit: "100kb" }));
   app.use(cookieParser());
@@ -36,7 +39,8 @@ export function createApp(config) {
 
   // Everything below needs a signed-in user.
   const auth = requireAuth(config);
-  app.use("/api/trades", auth, tradeRoutes(config));
+  app.get("/api/features", auth, (req, res) => res.json({ photos: !!storage }));
+  app.use("/api/trades", auth, tradeRoutes(storage));
   app.use("/api/stats", auth, statsRoutes());
   app.use("/api/options", auth, optionRoutes());
   app.use("/api/profile", auth, profileRoutes(config));

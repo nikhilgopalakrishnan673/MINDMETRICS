@@ -15,6 +15,21 @@ const number = (name, fallback) => {
   return value;
 };
 
+// Photo storage is optional, but a partly filled setup is a mistake worth stopping for.
+function storageSettings() {
+  const names = ["S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"];
+  if (names.every((name) => !process.env[name])) return null;
+  const [endpoint, bucket, accessKeyId, secretAccessKey] = names.map((name) => required(name));
+  return {
+    endpoint,
+    bucket,
+    accessKeyId,
+    secretAccessKey,
+    region: process.env.S3_REGION || "auto",
+    forcePathStyle: process.env.S3_FORCE_PATH_STYLE === "true",
+  };
+}
+
 export function loadConfig(overrides = {}) {
   const isProduction = process.env.NODE_ENV === "production";
   required("DATABASE_URL");
@@ -28,6 +43,7 @@ export function loadConfig(overrides = {}) {
     trustProxy: number("TRUST_PROXY", 0),
     authRateLimit: number("AUTH_RATE_LIMIT", 10),
     supportRateLimit: number("SUPPORT_RATE_LIMIT", 5),
+    s3: storageSettings(),
     ...overrides,
   };
 }

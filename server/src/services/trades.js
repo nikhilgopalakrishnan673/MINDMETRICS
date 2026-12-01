@@ -106,7 +106,10 @@ export async function updateTrade(userId, id, body) {
   return toTrade(await prisma.trade.update({ where: { id, userId }, data }));
 }
 
+/** Deletes the trade and returns the storage keys of its photos, for the caller to remove. */
 export async function deleteTrade(userId, id) {
   await getTrade(userId, id);
+  const images = await prisma.tradeImage.findMany({ where: { tradeId: id, userId }, select: { key: true } });
   await prisma.trade.delete({ where: { id, userId } });
+  return images.map((image) => image.key);
 }

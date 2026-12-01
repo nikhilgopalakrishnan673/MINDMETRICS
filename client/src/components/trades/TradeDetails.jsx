@@ -2,12 +2,14 @@
 import { useState } from "react";
 import { useToast } from "../../context/ToastContext.jsx";
 import { useTrades } from "../../context/TradesContext.jsx";
+import { useTradeImages } from "../../hooks/useTradeImages.js";
 import { formatLongDate } from "@mm/shared/utils/dates.js";
 import { formatMoney, orDash, pnlClass } from "../../utils/format.js";
 import PairLabel from "../common/PairLabel.jsx";
 import Pill from "../common/Pill.jsx";
 import SidePanel from "../common/SidePanel.jsx";
 import Tags from "../common/Tags.jsx";
+import PhotoGrid from "./PhotoGrid.jsx";
 
 function Row({ label, children }) {
   return (
@@ -24,6 +26,7 @@ export default function TradeDetails({ tradeId, onClose, onEdit }) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const trade = trades.find((t) => t.id === tradeId);
+  const photos = useTradeImages(trade?.id);
 
   if (!trade) {
     return (
@@ -90,6 +93,13 @@ export default function TradeDetails({ tradeId, onClose, onEdit }) {
         <div className="label mb-1.5">Trade notes</div>
         <p className="whitespace-pre-wrap text-muted">{trade.notes || "No notes."}</p>
       </div>
+      {photos.images.length > 0 && (
+        <div>
+          <div className="label mb-1.5">Photos</div>
+          <PhotoGrid photos={photos.images} />
+        </div>
+      )}
+      {photos.error && <p className="hint">Photos couldn’t be loaded.</p>}
     </SidePanel>
   );
 }
