@@ -1,115 +1,145 @@
-# Trading Journal (React)
+# MIND METRICS: trading journal
 
-A trading journal with Home, Dashboard, Daily stats, Trade log, Support and Login pages.
-Built with **React 19**, **Vite 8** and **Tailwind CSS 4**. There are no other runtime libraries.
+A trading journal with Home, Dashboard, Daily stats, Trade log, Support and account pages.
 
-The app starts **empty**. Every number on screen is worked out from trades you log yourself.
-There is no demo data, sample trade or placeholder user anywhere in the code.
+- **Client:** React 19, Vite 8, Tailwind CSS 4, React Router, TanStack Query, React Hook Form + Zod
+- **Server:** Node.js, Express 5, Prisma 6, PostgreSQL
+- **Plain JavaScript** (ES modules) throughout
 
-## Run it locally
+The journal starts **empty**. Every number on screen is worked out from trades you log yourself.
+There is no demo data or sample trade anywhere in the code.
 
-You need Node.js 20.19 or newer (or 22.12+) and npm 10+.
+## Set up
+
+You need Node.js 20.19 or newer, and PostgreSQL (through Docker, or installed locally).
 
 ```bash
-npm install        # install the pinned dependencies
-npm run dev        # dev server at http://localhost:5173 with live reload
-npm run build      # production build into dist/
-npm run preview    # serve the production build at http://localhost:4173
+npm install
+docker compose up -d                  # local PostgreSQL on port 5432 (skip if you have your own)
+cp server/.env.example server/.env    # then set JWT_SECRET (the file shows how to make one)
+npm run db:generate                   # build the Prisma client
+npm run db:deploy                     # create the tables
+npm run dev                           # API on :4000, app on http://localhost:5173
 ```
 
-To deploy, upload `dist/` to any static host (Netlify, Vercel, Cloudflare Pages, GitHub Pages, S3).
-URLs use the hash (`/#dashboard`), so the host needs no rewrite rules.
+Open the app and choose **Create an account**. Without Docker, point `DATABASE_URL` and
+`TEST_DATABASE_URL` in `server/.env` at your own PostgreSQL.
 
-## Legal pages and footer
-
-The footer is on every page except Login. `#terms-and-conditions` and `#privacy-policy` are draft templates that describe only what the app does today (everything stays in the browser). Highlighted `[placeholders]` mark details you must fill in (operator name, governing law, hosting provider). Have them reviewed by a legal professional before launch. Set `SUPPORT_EMAIL` in `src/config.js` to a real address and the footer's Contact link and the contact lines on both pages appear automatically.
-
-## Folder structure
-
-```
-trading-journal/
-├── public/favicon.svg
-├── index.html                    HTML shell; loads src/main.jsx
-├── src/
-│   ├── main.jsx                  Entry: fonts, styles, <App/>
-│   ├── App.jsx                   Providers, header, page for the current route
-│   ├── config.js                 Support email (placeholder, replace it)
-│   ├── assets/                   Logo and the flag emoji font (+ licence)
-│   ├── styles/main.css           Tailwind theme tokens and shared classes
-│   ├── pages/                    One component per page
-│   │   ├── HomePage.jsx  DashboardPage.jsx  DailyStatsPage.jsx
-│   │   ├── TradeLogPage.jsx  SupportPage.jsx  LoginPage.jsx
-│   │   └── TermsPage.jsx  PrivacyPage.jsx
-
-│   ├── components/
-│   │   ├── layout/               Navbar, Brand, PageHeader
-│   │   ├── dashboard/            StatCard, OpenPositions
-│   │   ├── charts/               PnlCalendar, Ring, RatioBar
-│   │   ├── trades/               TradeForm, TradeDetails, TradeTable, TradeCardList,
-│   │   │                         PairFilter, PairPicker, OptionChips
-│   │   └── common/               SidePanel, Field, EmptyState, Pill, Tags, PairLabel
-│   ├── context/                  Shared state
-│   │   ├── TradesContext.jsx     Trades + live statistics, add/edit/delete
-│   │   ├── TradePanelContext.jsx Opens the log/edit/details panel from anywhere
-│   │   ├── ProfileContext.jsx    Name and email from the login screen
-│   │   └── ToastContext.jsx      Success and error messages
-│   ├── hooks/                    useHashRoute, useCustomOptions, useEscapeKey
-│   ├── services/                 Data access (the only code that touches storage)
-│   │   ├── storage.js            Safe localStorage read/write
-│   │   ├── tradeService.js       listTrades, createTrade, updateTrade, deleteTrade
-│   │   ├── optionsService.js     Custom entry methods, confluences, risk levels
-│   │   ├── profileService.js     Login name and email
-│   │   └── supportService.js     Support messages (not delivered, see below)
-│   ├── constants/                Pairs, journal options, quotes
-│   └── utils/                    Pure functions: stats, validation, dates, formatting, flags
-├── package.json  package-lock.json  vite.config.js  .gitignore
-```
-
-## How the pieces fit
-
-- **Pages** read data from context hooks (`useTrades()`, `useProfile()`) and are built from small components that take props.
-- **`TradesContext`** loads trades once through `tradeService`, keeps them in React state, and derives every statistic with `useMemo(summarize(trades))`.
-  When you add, edit or delete a trade, it saves through the service first and updates state only if the save worked, so the screen never shows data that wasn't stored.
-  Every page that shows numbers updates straight away.
-- **`utils/stats.js`** holds all the calculations as plain functions (no React), so they're easy to test.
-- **`utils/trade.js`** validates the trade form and cleans up stored records.
-- **Routing** uses the URL hash (`#trade-log`) through a tiny hook, `useHashRoute`. No router library is needed for six pages.
-
-## How trading data is stored
-
-**Trades are saved in this browser's localStorage. This is not a database and there is no backend.**
-Data stays after a refresh, but it doesn't sync between browsers or devices, and clearing site data deletes it.
-
-| localStorage key | What it holds |
+| Command (from the root) | What it does |
 |---|---|
-| `tj-trades-v1` | All trades, as a JSON array |
-| `tj-custom` | Your custom entry methods, confluences and risk levels |
-| `tj-profile` | Name and email from the login screen |
-| `tj-support-outbox` | Support messages you submitted (they are not sent anywhere) |
+| `npm run dev` | Runs server and client together, both reloading on change |
+| `npm run build` | Builds the client into `client/dist/` |
+| `npm run preview` | Serves that build on :4173 (the API must be running) |
+| `npm start` | Runs the API |
+| `npm test` | Runs the auth, trade and photo tests |
+| `npm run db:migrate` | Creates and applies a migration after you change the schema |
+| `npm run db:deploy` | Applies existing migrations |
+| `npm run db:seed` | Creates one account from `SEED_EMAIL`, `SEED_PASSWORD`, `SEED_NAME` (no trades) |
 
-A trade looks like this:
+## Tests
 
-```js
-{
-  id, date: "2026-11-24", pair: "EUR/USD", type: "BUY" | "SELL",
-  entryMethod, marketConditions: [], positiveConfluences: [], negativeConfluences: [],
-  riskLevel: "1%", rrRatio: 2.5 | null, maxRr: 3 | null,
-  result: "PROFIT" | "LOSS" | "BREAKEVEN" | "RUNNING", pnl: 240.5, notes,
-  createdAt, updatedAt
-}
+`npm test` uses `TEST_DATABASE_URL`, creating the database if needed. **It deletes everything in that database**,
+and refuses to run if it is the same as `DATABASE_URL`. Photo tests use an in-memory stand-in for storage.
+
+## Photos (optional)
+
+Each trade can hold up to 6 JPG, PNG, WebP or GIF images of 5 MB each. Without storage settings the
+photo field is hidden and everything else works.
+
+1. Create a **private** bucket in Cloudflare R2 or Supabase Storage, plus an S3 access key for it.
+2. Fill in the `S3_*` values in `server/.env` (examples for both are in the file) and restart the server.
+
+The database holds only each file's key. The type is checked from the file's contents. Viewing uses signed
+links that expire after an hour. Files are deleted when their photo or trade is deleted; if the storage
+service fails at that moment, the server logs the key it couldn't remove. Deleting a user directly in the
+database does not remove their files.
+
+## Bring over data from the browser-only version
+
+1. In the browser where you used the old version, open the app **at the same address as before**
+   (browser storage belongs to the address), press F12, and paste into the Console:
+
+   ```js
+   const keys = ["tj-trades-v1", "tj-custom", "tj-profile"];
+   const data = Object.fromEntries(keys.map((k) => [k, JSON.parse(localStorage.getItem(k))]));
+   const a = document.createElement("a");
+   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+   a.download = "journal-export.json";
+   a.click();
+   ```
+
+2. Register your account in the new app, then run:
+
+   ```bash
+   npm run import -w server -- path/to/journal-export.json --email you@example.com
+   ```
+
+Trades and custom options are imported; running it again adds nothing twice. Records the old app would
+have skipped are reported and skipped, and over-long text is shortened with a warning.
+
+## Layout
+
+```
+client/src/
+  pages/        One component per page
+  components/   layout, dashboard, charts, trades, common, legal, routing
+  context/      Account, trades (+ statistics), side panel, toasts
+  api/          The only code that talks to the server
+  forms/        Zod schemas
+  hooks/  utils/  styles/  assets/
+server/
+  src/routes/       auth, trades, images, stats, options, profile, support
+  src/services/     trade rules and storage, localStorage import
+  src/middleware/   auth, origin check, rate limits, error handler
+  prisma/           schema, migrations, seed
+  scripts/  tests/
+shared/src/     Statistics, trade validation, dates, constants: used by client AND server
+docs/PLAN.md    Decisions behind the rebuild
 ```
 
-Safety:
+## API
 
-- If stored data can't be read (corrupted or edited by hand), the app keeps a backup under `tj-trades-v1-backup-<time>`, starts empty, and shows a message. It doesn't crash.
-- Records with missing or wrong fields are skipped or repaired when loading.
-- If the browser blocks storage or it's full, saving shows an error and nothing on screen changes.
+All paths start with `/api`. Errors look like `{ "error": { "message", "fields"? } }`.
 
-### Moving to Express + MongoDB later
+| Endpoint | Notes |
+|---|---|
+| `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`; `GET /auth/me` | Sets or clears the session cookies |
+| `GET /trades` | Query: `pair`, `type`, `result`, `from`, `to`, `page`, `limit` (max 200). Newest first |
+| `POST /trades`; `GET`, `PATCH`, `DELETE /trades/:id` | |
+| `GET`, `POST /trades/:id/images`; `DELETE /trades/:id/images/:imageId` | Upload as multipart field `image` |
+| `GET /stats/summary`, `/stats/daily` | Query: `pair`, `from`, `to` |
+| `GET`, `POST /options`; `DELETE /options/:id` | Custom entry methods, confluences, risk levels |
+| `GET`, `PATCH /profile` | Changing the email needs `currentPassword` |
+| `POST /support` | Works signed out |
+| `GET /features`, `/health` | |
 
-Only the files in `src/services/` touch storage. Every function there is already `async` and returns plain objects,
-so you can replace their bodies with `fetch("/api/trades")` calls and leave every component as it is.
-There's an example at the top of `tradeService.js`. Keep validation on the server too, because browser checks can be bypassed.
+Trades also accept optional `time`, `entryPrice`, `exitPrice`, `size`, `stopLoss`, `takeProfit`,
+`rMultiple`, `session`, `strategy`, `emotions` and `tags`. The app has no form fields for these yet.
+
+## Security
+
+- Passwords are hashed with bcrypt (12 rounds).
+- A 15-minute access token and a rotating refresh token live in `httpOnly`, `SameSite=Lax` cookies
+  (`Secure` in production). Only hashes of refresh tokens are stored; reusing an old one ends that login.
+- Every query is filtered by the signed-in user. Writes from other origins are refused.
+- Login, registration, refresh and support are rate limited. Limits are held in memory, per server process.
+- `helmet` headers, CORS limited to `CLIENT_ORIGIN`, request validation with Zod.
+
+## Deploying
+
+The client and API must share one address. The simplest way is to let the API serve the built client:
+
+```bash
+npm install && npm run db:generate && npm run build && npm run db:deploy
+NODE_ENV=production npm start
+```
+
+Set `JWT_SECRET`, `DATABASE_URL`, `CLIENT_ORIGIN` (your public address) and `TRUST_PROXY` (usually `1`),
+and serve over HTTPS. Hosting the client on a different site from the API would need CSRF tokens and
+different cookie settings first.
+
+Before launch: fill the highlighted `[placeholders]` on the Terms and Privacy pages and have them legally
+reviewed, and replace the placeholder `SUPPORT_EMAIL` in `client/src/config.js`.
 
 ## Calculations
 
@@ -120,30 +150,29 @@ There's an example at the top of `tradeService.js`. Keep validation on the serve
 - **Win % by days** is green days ÷ days with at least one closed trade.
 - **Home** shows the current calendar month. "This week" starts on Monday. **Dashboard** and **Daily stats** cover all time.
 
-## Validation in the trade form
+## Trade validation
 
-- Pair must be one from the list; trade date is required and can't be in the future.
-- P&L is required. Profit must be above 0, loss below 0, breakeven is saved as 0, and running can be any value. Two decimals at most.
+The form and the server run the same rules (`shared/src/utils/trade.js`).
+
+- Pair must be one from the list; trade date is required and can't be in the future (the server allows for time zones).
+- P&L is required except for running trades. Profit must be above 0, loss below 0, breakeven is saved as 0. Two decimals at most.
 - RR ratio and Max RR are optional, but must be numbers above 0 and up to 100.
 - Custom risk levels must be a number above 0 and up to 100 (saved as "0.5%").
-- Notes are limited to 2,000 characters.
+- Notes are limited to 2,000 characters; custom option names to 60.
 - An identical trade (same date, pair, type, entry, result, P&L, RR and notes) can't be saved twice.
 
-## What's not connected yet
+## Not included
 
-| Feature | Current behaviour | To connect |
-|---|---|---|
-| Login | Remembers your name and email in this browser. It is **not** authentication. | Replace `profileService.js` and `LoginPage.jsx` with your auth provider. |
-| Support form | Validates and saves the message in this browser. It is **not sent**, and the app says so. | Replace `submitSupportMessage` in `supportService.js` and set `SUPPORT_IS_CONNECTED = true`. |
-| Support email | `support@yourjournal.app` is a placeholder. | Change it in `src/config.js`. |
-| Quote of the day | Picked by date from a short built-in list. | Fetch from a quote API in `getQuoteOfTheDay` (keep any API key on a server). |
-
-No API keys or credentials are in this project.
+- Password reset and in-app account deletion.
+- Email. Support messages are saved in the `SupportMessage` table; nobody is notified, and the support
+  screenshot sends only its file name.
+- The quote of the day comes from a short built-in list.
 
 ## Styling
 
-Tailwind CSS v4 through the official Vite plugin; settings live in `src/styles/main.css` (there's no `tailwind.config.js`).
-Palette: `#0B132B` background, `#1C2541` surfaces, `#3A506B` borders, `#5BC0BE` accent, profit `#34C98B`, loss `#F2696B`.
+Tailwind CSS v4 through the official Vite plugin; theme tokens live in `client/src/styles/main.css`
+(there's no `tailwind.config.js`). Light palette: `#F8FAFC` page, `#FFFFFF` cards, `#1E293B` text,
+`#3B82F6` accent, `#E2E8F0` borders, profit `#047857`, loss `#DC2626`.
 Always write Tailwind class names in full (`"pill-profit"`), never build them from pieces.
 
 | Width | Layout |
@@ -151,7 +180,7 @@ Always write Tailwind class names in full (`"pill-profit"`), never build them fr
 | under 640px | Menu button, one column, trade cards, full-screen trade panel |
 | 640px+ (`sm`) | Wider padding, two-column form rows |
 | 768px+ (`md`) | Links in the header, 13-column trade table with the Pairs column pinned |
-| 1024px+ (`lg`) | Two-column pages, five KPI tiles in a row |
-| 1536px+ (`2xl`) | Content widens from 1180px to 1320px |
+| 1024px+ (`lg`) | Two-column pages |
+| 1536px+ (`2xl`) | Content widens |
 
 Fonts are self-hosted: Rubik from `@fontsource-variable/rubik`, and a flags-only subset of Noto Color Emoji (SIL Open Font License).

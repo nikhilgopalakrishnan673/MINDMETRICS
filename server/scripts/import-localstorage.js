@@ -1,6 +1,6 @@
 // Imports data exported from the old browser-only version.
 //
-// 1. Open the OLD app in the browser you used it in, press F12, and paste this into the Console:
+// 1. In the browser you used the old version in, open the app at the same address, press F12, and paste into the Console:
 //
 //      const keys = ["tj-trades-v1", "tj-custom", "tj-profile"];
 //      const data = Object.fromEntries(keys.map((k) => [k, JSON.parse(localStorage.getItem(k))]));

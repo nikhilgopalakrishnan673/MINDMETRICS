@@ -9,7 +9,14 @@ const ProfileContext = createContext(null);
 
 export function ProfileProvider({ children }) {
   const queryClient = useQueryClient();
-  const { data: profile = null, isPending, error, refetch } = useQuery({ queryKey: ME_KEY, queryFn: api.fetchMe, staleTime: Infinity });
+  // Rechecked whenever the tab regains focus: another tab may have logged out or switched account,
+  // and this one must not keep showing the old account while saving into the new one.
+  const { data: profile = null, isPending, error, refetch } = useQuery({
+    queryKey: ME_KEY,
+    queryFn: api.fetchMe,
+    staleTime: Infinity,
+    refetchOnWindowFocus: "always",
+  });
 
   /** Switches account, dropping everything cached for the previous one. */
   const setAccount = useCallback(
