@@ -1,5 +1,6 @@
-// Read-only view of one trade, with Edit and Delete.
+// One trade, read only, with Edit and Delete.
 import { useState } from "react";
+import { Button } from "react-bootstrap";
 import { useToast } from "../../context/ToastContext.jsx";
 import { useTrades } from "../../context/TradesContext.jsx";
 import { useTradeImages } from "../../hooks/useTradeImages.js";
@@ -11,11 +12,11 @@ import SidePanel from "../common/SidePanel.jsx";
 import Tags from "../common/Tags.jsx";
 import PhotoGrid from "./PhotoGrid.jsx";
 
-function Row({ label, children }) {
+function DetailRow({ label, children }) {
   return (
-    <div className="flex items-start justify-between gap-4 py-2.5">
-      <span className="label shrink-0 pt-0.5">{label}</span>
-      <div className="min-w-0 text-right [&>div]:ml-auto [&>div]:justify-end">{children}</div>
+    <div className="detail-row">
+      <span className="label flex-shrink-0">{label}</span>
+      <div className="min-w-0 text-end">{children}</div>
     </div>
   );
 }
@@ -25,7 +26,7 @@ export default function TradeDetails({ tradeId, onClose, onEdit }) {
   const { showToast } = useToast();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const trade = trades.find((t) => t.id === tradeId);
+  const trade = trades.find((item) => item.id === tradeId);
   const photos = useTradeImages(trade?.id);
 
   if (!trade) {
@@ -36,7 +37,7 @@ export default function TradeDetails({ tradeId, onClose, onEdit }) {
     );
   }
 
-  const handleDelete = async () => {
+  async function handleDelete() {
     setDeleting(true);
     try {
       await removeTrade(trade.id);
@@ -46,56 +47,70 @@ export default function TradeDetails({ tradeId, onClose, onEdit }) {
       setDeleting(false);
       showToast(error.message, "error");
     }
-  };
+  }
 
-  const footer = confirmingDelete ? (
-    <>
-      <button className="btn flex-1 sm:flex-none" type="button" onClick={() => setConfirmingDelete(false)} disabled={deleting}>Keep trade</button>
-      <button className="btn flex-1 border-loss bg-loss text-bg hover:border-loss disabled:opacity-60 sm:flex-none" type="button" onClick={handleDelete} disabled={deleting}>
-        {deleting ? "Deleting…" : "Delete permanently"}
-      </button>
-    </>
-  ) : (
-    <>
-      <button className="btn flex-1 text-loss sm:mr-auto sm:flex-none" type="button" onClick={() => setConfirmingDelete(true)}>Delete</button>
-      <button className="btn btn-primary flex-1 sm:flex-none" type="button" onClick={onEdit}>Edit trade</button>
-    </>
-  );
+  // Deleting takes two clicks, so it can't happen by accident.
+  let footer;
+  if (confirmingDelete) {
+    footer = (
+      <>
+        <Button variant="light" onClick={() => setConfirmingDelete(false)} disabled={deleting}>Keep trade</Button>
+        <Button variant="danger" onClick={handleDelete} disabled={deleting}>
+          {deleting ? "Deleting…" : "Delete permanently"}
+        </Button>
+      </>
+    );
+  } else {
+    footer = (
+      <>
+        <Button variant="light" className="text-danger me-sm-auto" onClick={() => setConfirmingDelete(true)}>Delete</Button>
+        <Button variant="primary" onClick={onEdit}>Edit trade</Button>
+      </>
+    );
+  }
 
   return (
     <SidePanel title="Trade details" onClose={onClose} footer={footer}>
       {confirmingDelete && (
-        <p className="rounded-[9px] border border-loss/40 bg-loss/10 px-3 py-2.5 text-[0.8125rem] text-loss" role="alert">
+        <p className="alert alert-danger small mb-0" role="alert">
           Delete this trade? It is removed from your journal and every statistic. This can't be undone.
         </p>
       )}
-      <div className="flex items-start justify-between gap-3">
+
+      <div className="d-flex justify-content-between align-items-start gap-3">
         <div className="min-w-0">
-          <div className="text-lg font-semibold"><PairLabel pair={trade.pair} /></div>
-          <div className="sub">{formatLongDate(trade.date)}</div>
+          <div className="fs-5 fw-semibold"><PairLabel pair={trade.pair} /></div>
+          <div className="text-muted">{formatLongDate(trade.date)}</div>
         </div>
-        <div className="text-right">
-          <div className={`num text-2xl font-semibold ${pnlClass(trade.pnl)}`}>{formatMoney(trade.pnl)}</div>
+        <div className="text-end">
+          <div className={`num fs-4 fw-semibold ${pnlClass(trade.pnl)}`}>{formatMoney(trade.pnl)}</div>
           {trade.result === "RUNNING" && <div className="hint">unrealised</div>}
         </div>
       </div>
-      <div className="flex flex-wrap gap-1.5"><Pill value={trade.type} /><Pill value={trade.result} /></div>
-      <div className="divide-y divide-line border-y border-line">
-        <Row label="Entry method">{orDash(trade.entryMethod)}</Row>
-        <Row label="Risk level">{orDash(trade.riskLevel)}</Row>
-        <Row label="RR ratio"><span className="num">{orDash(trade.rrRatio)}</span></Row>
-        <Row label="Max RR"><span className="num">{orDash(trade.maxRr)}</span></Row>
-        <Row label="Market conditions"><Tags items={trade.marketConditions} /></Row>
-        <Row label="Positive confluences"><Tags items={trade.positiveConfluences} /></Row>
-        <Row label="Negative confluences"><Tags items={trade.negativeConfluences} /></Row>
+
+      <div className="d-flex flex-wrap gap-2">
+        <Pill value={trade.type} />
+        <Pill value={trade.result} />
       </div>
+
+      <div className="border-top">
+        <DetailRow label="Entry method">{orDash(trade.entryMethod)}</DetailRow>
+        <DetailRow label="Risk level">{orDash(trade.riskLevel)}</DetailRow>
+        <DetailRow label="RR ratio"><span className="num">{orDash(trade.rrRatio)}</span></DetailRow>
+        <DetailRow label="Max RR"><span className="num">{orDash(trade.maxRr)}</span></DetailRow>
+        <DetailRow label="Market conditions"><Tags items={trade.marketConditions} /></DetailRow>
+        <DetailRow label="Positive confluences"><Tags items={trade.positiveConfluences} /></DetailRow>
+        <DetailRow label="Negative confluences"><Tags items={trade.negativeConfluences} /></DetailRow>
+      </div>
+
       <div>
-        <div className="label mb-1.5">Trade notes</div>
-        <p className="whitespace-pre-wrap text-muted">{trade.notes || "No notes."}</p>
+        <div className="label mb-2">Trade notes</div>
+        <p className="text-muted" style={{ whiteSpace: "pre-wrap" }}>{trade.notes || "No notes."}</p>
       </div>
+
       {photos.images.length > 0 && (
         <div>
-          <div className="label mb-1.5">Photos</div>
+          <div className="label mb-2">Photos</div>
           <PhotoGrid photos={photos.images} />
         </div>
       )}

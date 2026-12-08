@@ -1,5 +1,5 @@
-// Site footer: logo and description on top, then one line with the links and the copyright.
-// Shown on every page except Login. Uses the slate navy from the palette so it sits apart from the page.
+// Site footer: logo and description, then the links and the copyright.
+// Shown on every page except Login.
 import { Link } from "react-router";
 import Brand from "./Brand.jsx";
 
@@ -9,33 +9,33 @@ const LINKS = [
   { route: "support", label: "Support" },
 ];
 
-const LINK =
-  "inline-flex min-h-9 items-center text-[0.875rem] sm:text-[0.9375rem] text-bg/75 no-underline underline-offset-4 hover:text-bg hover:underline aria-[current=page]:font-semibold aria-[current=page]:text-bg aria-[current=page]:underline";
-
 export default function Footer({ route }) {
   return (
-    <footer className="bg-fg text-bg">
-      <div className="gutter mx-auto max-w-page 2xl:max-w-page-wide">
-        {/* Row 1: brand and description */}
-        <div className="py-5 md:py-6">
-          <Link className="-my-2 inline-flex items-center py-2 text-lg text-bg no-underline" to="/" aria-label="MIND METRICS, home">
+    <footer className="site-footer">
+      <div className="page-container">
+        <div className="py-4">
+          <Link className="footer-brand d-inline-block fs-5" to="/" aria-label="MIND METRICS, home">
             <Brand />
           </Link>
-          <p className="mt-2 max-w-xl text-[0.9375rem] leading-relaxed text-bg/70">
+          <p className="site-footer-text mt-2 col-md-8 col-lg-5">
             A personal trading journal for logging trades and tracking P&amp;L, win rate and profit factor. Your data is saved to your account.
           </p>
         </div>
 
-        {/* Row 2: links on one line, copyright at the end */}
-        <div className="flex flex-wrap items-center justify-between gap-x-6 border-t border-bg/15 py-1.5">
-          <nav className="flex flex-wrap gap-x-4 sm:gap-x-6" aria-label="Footer">
+        <div className="site-footer-line d-flex flex-wrap align-items-center justify-content-between column-gap-4 py-2">
+          <nav className="d-flex flex-wrap column-gap-4" aria-label="Footer">
             {LINKS.map((item) => (
-              <Link key={item.route} className={LINK} to={`/${item.route}`} aria-current={route === item.route ? "page" : undefined}>
+              <Link
+                key={item.route}
+                className="py-2"
+                to={`/${item.route}`}
+                aria-current={route === item.route ? "page" : undefined}
+              >
                 {item.label}
               </Link>
             ))}
           </nav>
-          <p className="py-1.5 text-[0.8125rem] text-bg/60">© {new Date().getFullYear()} MIND METRICS</p>
+          <p className="site-footer-text small py-2">© {new Date().getFullYear()} MIND METRICS</p>
         </div>
       </div>
     </footer>

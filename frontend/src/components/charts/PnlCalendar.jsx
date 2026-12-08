@@ -1,99 +1,106 @@
-// Month grid of daily closed P&L with previous/next month buttons.
+// A month of daily profit and loss (closed trades), with buttons to change month.
 // Phones show short amounts (+180) and one-letter day names.
 import { useMemo, useState } from "react";
+import { Button, Card } from "react-bootstrap";
 import { formatMonth, todayISO } from "../../rules/utils/dates.js";
 import { formatCompact, formatMoney, plural, pnlClass } from "../../utils/format.js";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const TONE = {
-  win: "border-profit/25 bg-profit/15",
-  loss: "border-loss/25 bg-loss/15",
-  flat: "border-transparent bg-be/15",
-  none: "border-transparent bg-surface-2",
-};
-const CELL =
-  "flex aspect-square min-w-0 flex-col justify-between rounded-md border p-[3px] text-[0.5625rem] min-[360px]:p-1 min-[360px]:text-[0.625rem] sm:aspect-[1.15] lg:aspect-auto lg:min-h-14sm:rounded-lg sm:px-[7px] sm:py-1.5 sm:text-[0.6875rem]";
 
-function MonthButton({ label, onClick, children }) {
+const twoDigits = (number) => String(number).padStart(2, "0");
+
+/** The colour class for a day. `day` is undefined when nothing was closed. */
+function toneFor(day) {
+  if (!day) return "";
+  if (day.net > 0) return "win";
+  if (day.net < 0) return "loss";
+  return "flat";
+}
+
+function DayCell({ date, number, day, isToday }) {
+  const title = day ? `${date} · ${formatMoney(day.net)} · ${plural(day.trades.length, "trade")}` : date;
+
   return (
-    <button type="button" onClick={onClick} aria-label={label} className="grid size-8 cursor-pointer place-items-center rounded-lg border border-line text-muted hover:text-fg">
-      {children}
-    </button>
+    <div className={`calendar-cell ${toneFor(day)} ${isToday ? "today" : ""}`} title={title}>
+      <span className="text-faint">{number}</span>
+      {day && (
+        <div className="min-w-0 text-end">
+          <div className={`num text-truncate fw-semibold ${pnlClass(day.net)}`}>
+            <span className="d-sm-none">{formatCompact(day.net)}</span>
+            <span className="d-none d-sm-inline">{formatMoney(day.net)}</span>
+          </div>
+          <div className="d-none d-md-block text-muted">{plural(day.trades.length, "trade")}</div>
+        </div>
+      )}
+    </div>
   );
 }
 
-/** @param {{ days: Array<{date:string, net:number, trades:object[]}> }} props  closed-trade totals per day */
+/** @param {{ days: Array<{date: string, net: number, trades: object[]}> }} props */
 export default function PnlCalendar({ days }) {
   const today = todayISO();
-  const [view, setView] = useState(() => ({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) }));
-  const byDate = useMemo(() => new Map(days.map((d) => [d.date, d])), [days]);
+  const [view, setView] = useState(() => ({
+    year: Number(today.slice(0, 4)),
+    month: Number(today.slice(5, 7)), // 1 to 12
+  }));
+  const daysByDate = useMemo(() => new Map(days.map((day) => [day.date, day])), [days]);
 
-  const shiftMonth = (step) =>
+  function shiftMonth(step) {
     setView(({ year, month }) => {
-      const d = new Date(year, month - 1 + step, 1);
-      return { year: d.getFullYear(), month: d.getMonth() + 1 };
+      const date = new Date(year, month - 1 + step, 1);
+      return { year: date.getFullYear(), month: date.getMonth() + 1 };
     });
+  }
 
-  const leadingBlanks = new Date(view.year, view.month - 1, 1).getDay();
+  // How many empty squares come before the 1st, and how long the month is.
+  const emptySquares = new Date(view.year, view.month - 1, 1).getDay();
   const daysInMonth = new Date(view.year, view.month, 0).getDate();
-  const monthPrefix = `${view.year}-${String(view.month).padStart(2, "0")}`;
-  const monthNet = days.filter((d) => d.date.startsWith(monthPrefix)).reduce((sum, d) => sum + d.net, 0);
+  const monthPrefix = `${view.year}-${twoDigits(view.month)}`;
+
+  const monthDays = days.filter((day) => day.date.startsWith(monthPrefix));
+  const monthNet = monthDays.reduce((total, day) => total + day.net, 0);
 
   return (
-    <section className="card flex flex-col">
-      <div className="mb-3.5 flex items-center justify-between gap-3">
-        <h2 className="text-base">P&amp;L calendar</h2>
-        <div className="flex items-center gap-1.5">
-          <MonthButton label="Previous month" onClick={() => shiftMonth(-1)}>‹</MonthButton>
-          <span className="label min-w-[7.5rem] text-center" aria-live="polite">{formatMonth(view.year, view.month)}</span>
-          <MonthButton label="Next month" onClick={() => shiftMonth(1)}>›</MonthButton>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
-        {WEEKDAYS.map((d) => (
-          <div key={d} className="pb-1 text-center text-[0.625rem] text-faint sm:text-[0.6875rem]">
-            <span className="sm:hidden">{d[0]}</span>
-            <span className="hidden sm:inline">{d}</span>
+    <Card as="section" className="h-100">
+      <Card.Body className="d-flex flex-column">
+        <div className="d-flex justify-content-between align-items-center gap-3 mb-3">
+          <h2 className="fs-6">P&amp;L calendar</h2>
+          <div className="d-flex align-items-center gap-2">
+            <Button variant="light" size="sm" onClick={() => shiftMonth(-1)} aria-label="Previous month">‹</Button>
+            <span className="label text-center" style={{ minWidth: "7.5rem" }} aria-live="polite">
+              {formatMonth(view.year, view.month)}
+            </span>
+            <Button variant="light" size="sm" onClick={() => shiftMonth(1)} aria-label="Next month">›</Button>
           </div>
-        ))}
-      </div>
-      <div className="grid flex-1 grid-cols-7 gap-1 sm:gap-1.5 lg:auto-rows-fr">
-        {Array.from({ length: leadingBlanks }, (_, i) => <div key={`blank-${i}`} />)}
-        {Array.from({ length: daysInMonth }, (_, i) => {
-          const date = `${monthPrefix}-${String(i + 1).padStart(2, "0")}`;
-          const day = byDate.get(date);
-          const tone = !day ? "none" : day.net > 0 ? "win" : day.net < 0 ? "loss" : "flat";
-          return (
-            <div
-              key={date}
-              className={`${CELL} ${TONE[tone]} ${date === today ? "border-accent!" : ""}`}
-              title={day ? `${date} · ${formatMoney(day.net)} · ${plural(day.trades.length, "trade")}` : date}
-            >
-              <span className="text-faint">{i + 1}</span>
-              {day && (
-                <div className="min-w-0 text-right">
-                  <div className={`num truncate font-semibold tracking-[-0.02em] sm:text-xs sm:tracking-normal ${pnlClass(day.net)}`}>
-                    <span className="sm:hidden">{formatCompact(day.net)}</span>
-                    <span className="hidden sm:inline">{formatMoney(day.net)}</span>
-                  </div>
-                  <div className="hidden text-[0.625rem] text-muted md:block">{plural(day.trades.length, "trade")}</div>
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3.5 gap-y-1 text-xs text-muted">
-        <div className="flex flex-wrap gap-x-3.5 gap-y-1">
-          <span className="inline-flex items-center gap-1.5"><i className="size-2.5 rounded-[3px] bg-profit" />Green day</span>
-          <span className="inline-flex items-center gap-1.5"><i className="size-2.5 rounded-[3px] bg-loss" />Red day</span>
-          <span className="inline-flex items-center gap-1.5"><i className="size-2.5 rounded-[3px] bg-be" />Breakeven</span>
-          <span className="inline-flex items-center gap-1.5"><i className="size-2.5 rounded-[3px] border border-accent" />Today</span>
         </div>
-        <span className="num">Month: <b className={pnlClass(monthNet)}>{formatMoney(monthNet)}</b></span>
-      </div>
-    </section>
+
+        <div className="calendar-grid">
+          {WEEKDAYS.map((weekday) => (
+            <div key={weekday} className="hint text-center pb-1">
+              <span className="d-sm-none">{weekday[0]}</span>
+              <span className="d-none d-sm-inline">{weekday}</span>
+            </div>
+          ))}
+        </div>
+
+        <div className="calendar-grid calendar-days">
+          {Array.from({ length: emptySquares }, (_, index) => <div key={`empty-${index}`} />)}
+          {Array.from({ length: daysInMonth }, (_, index) => {
+            const date = `${monthPrefix}-${twoDigits(index + 1)}`;
+            return <DayCell key={date} date={date} number={index + 1} day={daysByDate.get(date)} isToday={date === today} />;
+          })}
+        </div>
+
+        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 small text-muted">
+          <div className="d-flex flex-wrap column-gap-3">
+            <span><i className="dot dot-profit me-1" />Green day</span>
+            <span><i className="dot dot-loss me-1" />Red day</span>
+            <span><i className="dot dot-even me-1" />Breakeven</span>
+            <span><i className="dot dot-today me-1" />Today</span>
+          </div>
+          <span className="num">Month: <b className={pnlClass(monthNet)}>{formatMoney(monthNet)}</b></span>
+        </div>
+      </Card.Body>
+    </Card>
   );
 }

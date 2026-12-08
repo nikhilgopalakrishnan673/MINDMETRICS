@@ -1,21 +1,13 @@
 /*
-  Trading Journal styles (Tailwind CSS v4).
-  Tailwind scans every file in src/, including class names in the JSX,
-  so always write a class in full (no "bg-" + name concatenation).
+  The app's own styles. Bootstrap does most of the work (it is imported in main.jsx before this file).
+  This file only:
+    1. sets our colours and font on top of Bootstrap's variables
+    2. adds the few things Bootstrap doesn't have (chips, pills, calendar, session timeline)
 
-  Fonts: Rubik is self-hosted from @fontsource-variable/rubik (imported in main.jsx).
-  Flag emoji use a local subset of Noto Color Emoji (flags only, 1.1 MB, OFL licence in assets/fonts).
-
-  Breakpoints (Tailwind defaults):
-    base   < 640px   phones
-    sm   >= 640px    large phones, small tablets
-    md   >= 768px    tablets (inline nav, table view of the trade log)
-    lg   >= 1024px   laptops (two-column layouts)
-    xl   >= 1280px   desktops
-    2xl  >= 1536px   large desktops (wider content column)
+  Bootstrap's screen widths: sm 576px, md 768px, lg 992px, xl 1200px, xxl 1400px.
 */
-@import "tailwindcss";
 
+/* Flag emoji from a small local font, so Windows shows flags too. */
 @font-face {
   font-family: "Noto Color Emoji Flags";
   font-style: normal;
@@ -25,114 +17,571 @@
   unicode-range: U+1F1E6-1F1FF;
 }
 
-@theme {
-  /*
-    Light fintech palette.
-    Core:       soft white #F8FAFC (page), slate navy #1E293B (text, headings), blue #3B82F6 (buttons, links, active).
-    Supporting: white cards #FFFFFF, neutral borders #E2E8F0.
-    Status colours are darker shades so they stay readable on white.
-  */
-  --color-bg: #f8fafc;
-  --color-surface: #ffffff;
-  --color-surface-2: #f1f5f9; /* hover rows, active nav, chart tracks */
-  --color-line: #e2e8f0;
-  --color-fg: #1e293b;
-  --color-muted: #475569;
-  --color-faint: #64748b;
-  --color-profit: #047857;
-  --color-loss: #dc2626;
-  --color-be: #64748b;
-  --color-run: #b45309;
-  --color-accent: #3b82f6;
-  --color-accent-hover: #2563eb;
-  --color-accent-fg: #ffffff;
+/* ---- 1. Colours and font -------------------------------------------------- */
 
-  --font-sans: "Rubik Variable", "Rubik", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-emoji: "Noto Color Emoji Flags", "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+:root {
+  /* Our palette. Change a colour here and it changes everywhere. */
+  --mm-page: #f8fafc;
+  --mm-surface: #ffffff;
+  --mm-surface-2: #f1f5f9; /* hover rows, chart tracks */
+  --mm-line: #e2e8f0;
+  --mm-text: #1e293b;
+  --mm-muted: #475569;
+  --mm-faint: #64748b;
+  --mm-accent: #3b82f6;
+  --mm-accent-hover: #2563eb;
+  --mm-profit: #047857;
+  --mm-loss: #dc2626;
+  --mm-even: #64748b;
+  --mm-running: #b45309;
 
-  --radius-card: 12px;
-  --container-page: 1440px;
-  --container-page-wide: 1760px;
+  /* Tell Bootstrap to use them. The "-rgb" versions are the same colours as numbers. */
+  --bs-body-bg: var(--mm-page);
+  --bs-body-color: var(--mm-text);
+  --bs-body-color-rgb: 30, 41, 59;
+  --bs-secondary-color: var(--mm-muted);
+  --bs-border-color: var(--mm-line);
+  --bs-border-radius: 9px;
+  --bs-primary: var(--mm-accent);
+  --bs-primary-rgb: 59, 130, 246;
+  --bs-success: var(--mm-profit);
+  --bs-success-rgb: 4, 120, 87;
+  --bs-danger: var(--mm-loss);
+  --bs-danger-rgb: 220, 38, 38;
+  --bs-link-color: var(--mm-accent);
+  --bs-link-color-rgb: 59, 130, 246;
+  --bs-link-hover-color-rgb: 37, 99, 235;
+  --bs-body-font-family: "Rubik Variable", "Rubik", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --bs-body-font-size: 0.875rem;
 }
 
-@layer base {
-  :root { color-scheme: light; }
-  /* Everything is sized in rem, so this one value scales all text and spacing: 17px on phones and tablets, 18px on laptops and up. */
-  html {
-    -webkit-text-size-adjust: 100%;
-    font-size: 106.25%;
-    @variant lg { font-size: 112.5%; }
-  }
-  body {
-    @apply bg-bg text-fg font-sans text-sm leading-normal antialiased;
-  }
-  /* Paints the phone's status-bar strip so content never scrolls visibly under it. */
-  body::before {
-    content: ""; position: fixed; inset: 0 0 auto; z-index: 40;
-    height: env(safe-area-inset-top, 0px); background: var(--color-bg);
-  }
-  h1, h2, h3 { @apply font-semibold tracking-[-0.01em] text-balance; }
-  button, input, select, textarea { font: inherit; color: inherit; }
-  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
-  summary { list-style: none; }
-  summary::-webkit-details-marker { display: none; }
+/* Everything is sized in rem, so this scales all text and spacing: 17px, or 18px on laptops and up. */
+html {
+  font-size: 106.25%;
+  -webkit-text-size-adjust: 100%;
+}
+@media (min-width: 992px) {
+  html { font-size: 112.5%; }
 }
 
-@layer components {
-  /* Side gutter that also clears a phone's side system bar in landscape. */
-  .gutter {
-    padding-left: max(1rem, env(safe-area-inset-left, 0px));
-    padding-right: max(1rem, env(safe-area-inset-right, 0px));
-    @variant sm {
-      padding-left: max(1.5rem, env(safe-area-inset-left, 0px));
-      padding-right: max(1.5rem, env(safe-area-inset-right, 0px));
-    }
-    @variant lg {
-      padding-left: max(1.25rem, env(safe-area-inset-left, 0px));
-      padding-right: max(1.25rem, env(safe-area-inset-right, 0px));
-    }
-  }
+h1, h2, h3 {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin-bottom: 0;
+}
+p:last-child { margin-bottom: 0; }
 
-  .card { @apply min-w-0 rounded-card border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:p-5; }
-  .label { @apply text-xs font-medium tracking-[0.02em] text-muted; }
-  .hint { @apply text-[0.6875rem] text-faint; }
-  .sub { @apply mt-1 text-muted; }
-  .num { font-variant-numeric: tabular-nums; }
+/* ---- Bootstrap pieces, adjusted -------------------------------------------- */
 
-  .btn {
-    @apply inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[9px]
-           border border-line bg-surface px-3.5 py-2 font-semibold text-fg no-underline hover:border-faint;
-  }
-  .btn-primary { @apply border-accent bg-accent text-accent-fg hover:border-accent-hover hover:bg-accent-hover; }
+.btn {
+  --bs-btn-font-weight: 600;
+  --bs-btn-font-size: 0.875rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 2.5rem;
+  white-space: nowrap;
+}
+.btn-primary {
+  --bs-btn-bg: var(--mm-accent);
+  --bs-btn-border-color: var(--mm-accent);
+  --bs-btn-hover-bg: var(--mm-accent-hover);
+  --bs-btn-hover-border-color: var(--mm-accent-hover);
+  --bs-btn-active-bg: var(--mm-accent-hover);
+  --bs-btn-active-border-color: var(--mm-accent-hover);
+  --bs-btn-disabled-bg: var(--mm-accent);
+  --bs-btn-disabled-border-color: var(--mm-accent);
+}
+.btn-light {
+  --bs-btn-bg: var(--mm-surface);
+  --bs-btn-border-color: var(--mm-line);
+  --bs-btn-hover-bg: var(--mm-surface);
+  --bs-btn-hover-border-color: var(--mm-faint);
+  --bs-btn-active-bg: var(--mm-surface-2);
+  --bs-btn-active-border-color: var(--mm-faint);
+}
 
-  .input {
-    /* 16px on phones so iOS does not zoom into the field on focus. */
-    @apply w-full rounded-[9px] border border-line bg-bg px-3 py-2.5 text-base sm:py-2 sm:text-sm
-           placeholder:text-faint focus:border-accent focus:outline-none;
-  }
-
-  .chip {
-    @apply inline-flex min-h-9 cursor-pointer items-center whitespace-nowrap rounded-full border border-line
-           bg-transparent px-3 text-[0.8125rem] font-medium text-muted hover:text-fg
-           aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg sm:min-h-8;
-  }
-  .chip-sm { @apply px-2.5 text-xs; }
-
-  .pill { @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-0.5 text-[0.6875rem] font-semibold tracking-[0.04em]; }
-  .pill-profit { @apply bg-profit/15 text-profit; }
-  .pill-loss { @apply bg-loss/15 text-loss; }
-  .pill-be { @apply bg-be/15 text-be; }
-  .pill-run { @apply bg-run/15 text-run before:size-1.5 before:rounded-full before:bg-current before:content-['']; }
-
-  .tag { @apply inline-block whitespace-nowrap rounded-[5px] border border-line bg-surface-2 px-1.5 py-0.5 text-[0.6875rem] text-muted; }
-
-  .flag { @apply mr-1.5 inline-block align-[-1px] font-emoji text-[1.05em] font-normal leading-none; }
-  .metal { @apply mr-1.5 inline-grid size-[17px] place-items-center rounded-full align-[-3px] text-[0.5313rem] font-bold; }
-  .metal-xau { @apply bg-linear-135 from-[#f6d77a] to-[#c9971c] text-[#2a1d00]; }
-  .metal-xag { @apply bg-linear-135 from-[#eef0f4] to-[#9aa0ad] text-[#1c1f26]; }
-
-  .seg-btn {
-    @apply min-h-9 flex-1 cursor-pointer rounded-md border-0 bg-transparent px-1.5 text-[0.8125rem] font-semibold text-muted
-           aria-pressed:bg-surface-2 aria-pressed:text-fg;
+.card {
+  --bs-card-bg: var(--mm-surface);
+  --bs-card-border-color: var(--mm-line);
+  --bs-card-border-radius: 12px;
+  --bs-card-inner-border-radius: 11px;
+  --bs-card-spacer-x: 1rem;
+  --bs-card-spacer-y: 1rem;
+  min-width: 0;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+@media (min-width: 576px) {
+  .card {
+    --bs-card-spacer-x: 1.25rem;
+    --bs-card-spacer-y: 1.25rem;
   }
 }
+
+/* 16px on phones, so iPhones don't zoom in when a field is tapped. */
+.form-control {
+  background-color: var(--mm-page);
+  font-size: 1rem;
+}
+@media (min-width: 576px) {
+  .form-control { font-size: 0.875rem; }
+}
+.form-control:focus {
+  border-color: var(--mm-accent);
+  box-shadow: 0 0 0 0.2rem rgba(59, 130, 246, 0.2);
+}
+
+/* The questions list on the Support page sits on a card, so it has no background of its own. */
+.accordion {
+  --bs-accordion-bg: transparent;
+  --bs-accordion-btn-bg: transparent;
+  --bs-accordion-active-bg: transparent;
+  --bs-accordion-active-color: var(--mm-text);
+  --bs-accordion-btn-padding-x: 0;
+  --bs-accordion-body-padding-x: 0;
+  --bs-accordion-btn-focus-box-shadow: none;
+}
+
+/* ---- Small text styles ----------------------------------------------------- */
+
+.label { font-size: 0.75rem; font-weight: 500; color: var(--mm-muted); }
+.hint { font-size: 0.6875rem; color: var(--mm-faint); }
+.num { font-variant-numeric: tabular-nums; } /* digits line up in columns */
+.text-faint { color: var(--mm-faint); }
+.min-w-0 { min-width: 0; }
+
+/* ---- Page layout ----------------------------------------------------------- */
+
+/* The centred column used by the header, pages and footer. */
+.page-container {
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding-left: max(1rem, env(safe-area-inset-left, 0px));
+  padding-right: max(1rem, env(safe-area-inset-right, 0px));
+}
+@media (min-width: 576px) {
+  .page-container {
+    padding-left: max(1.25rem, env(safe-area-inset-left, 0px));
+    padding-right: max(1.25rem, env(safe-area-inset-right, 0px));
+  }
+}
+@media (min-width: 1536px) {
+  .page-container { max-width: 1760px; }
+}
+
+.page-title { font-size: 1.5rem; }
+@media (min-width: 576px) {
+  .page-title { font-size: 1.75rem; }
+}
+
+/* ---- Header and footer ----------------------------------------------------- */
+
+.site-header {
+  background: rgba(248, 250, 252, 0.92);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--mm-line);
+}
+@media (min-width: 768px) {
+  .site-header { padding-block: 1rem; }
+}
+/* Small enough for the logo and buttons to share one line on phones. */
+.site-header .navbar-brand { margin-right: 0.5rem; font-size: 1rem; color: var(--mm-text); }
+.site-header .navbar-toggler { padding: 0.25rem 0.5rem; font-size: 1rem; }
+@media (max-width: 399.98px) {
+  .site-header .navbar-brand { font-size: 0.875rem; }
+}
+/* The narrowest phones show the logo without the name. */
+@media (max-width: 359.98px) {
+  .site-header .brand-name { display: none; }
+}
+.site-header .nav-link {
+  border-radius: 9px;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--mm-muted);
+  white-space: nowrap;
+}
+.site-header .nav-link:hover { background: var(--mm-surface); color: var(--mm-text); }
+.site-header .nav-link.active { background: var(--mm-surface-2); color: var(--mm-text); }
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  border: 1px solid var(--mm-line);
+  background: var(--mm-surface-2);
+  color: var(--mm-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.site-footer { background: var(--mm-text); color: var(--mm-page); }
+.site-footer a { color: rgba(248, 250, 252, 0.75); text-decoration: none; }
+.site-footer a:hover,
+.site-footer a[aria-current="page"] { color: var(--mm-page); text-decoration: underline; }
+.site-footer a.footer-brand { color: var(--mm-page); text-decoration: none; }
+.site-footer-text { color: rgba(248, 250, 252, 0.65); }
+.site-footer-line { border-top: 1px solid rgba(248, 250, 252, 0.15); }
+
+/* ---- Side panel (log, edit and view a trade) ------------------------------- */
+
+.side-panel.offcanvas {
+  --bs-offcanvas-width: 100%;
+  --bs-offcanvas-bg: var(--mm-surface);
+  height: 100dvh;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (min-width: 576px) {
+  .side-panel.offcanvas { --bs-offcanvas-width: 480px; }
+}
+.side-panel .offcanvas-header { border-bottom: 1px solid var(--mm-line); }
+.side-panel .offcanvas-body { display: flex; flex-direction: column; gap: 1rem; }
+.side-panel-footer {
+  display: flex;
+  gap: 0.625rem;
+  padding: 0.875rem 1rem;
+  border-top: 1px solid var(--mm-line);
+}
+.side-panel-footer > .btn { flex: 1; }
+@media (min-width: 576px) {
+  .side-panel-footer { justify-content: flex-end; }
+  .side-panel-footer > .btn { flex: 0 0 auto; }
+}
+
+/* ---- Chips, segmented buttons ---------------------------------------------- */
+
+/* Round toggle buttons. aria-pressed="true" means selected. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--mm-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--mm-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.chip:hover { color: var(--mm-text); }
+.chip[aria-pressed="true"] { background: var(--mm-text); border-color: var(--mm-text); color: var(--mm-page); }
+.chip-small { min-height: 2rem; padding: 0 0.625rem; font-size: 0.75rem; }
+.chip-add { border-style: dashed; color: var(--mm-faint); }
+.chip-add:hover { border-color: var(--mm-accent); color: var(--mm-accent); }
+
+/* A custom option: the chip and its ✕ button joined together. */
+.chip-with-remove { display: inline-flex; }
+.chip-with-remove .chip:first-child { border-radius: 999px 0 0 999px; border-right: 0; padding-right: 0.375rem; }
+.chip-with-remove .chip:last-child { border-radius: 0 999px 999px 0; border-left: 0; }
+.chip-with-remove .chip[aria-pressed="true"] + .chip { background: var(--mm-text); border-color: var(--mm-text); color: var(--mm-page); }
+
+.chip-input { width: 12rem; border-radius: 999px; }
+
+/* Buy/Sell and Result buttons. */
+.segmented {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--mm-line);
+  border-radius: 9px;
+  background: var(--mm-page);
+}
+.segmented-grid { display: grid; grid-template-columns: repeat(2, 1fr); }
+@media (min-width: 400px) {
+  .segmented-grid { grid-template-columns: repeat(4, 1fr); }
+}
+.segment {
+  flex: 1;
+  min-height: 2.25rem;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--mm-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.segment[aria-pressed="true"] { background: var(--mm-surface-2); color: var(--mm-text); }
+.segment[aria-pressed="true"].tone-profit { color: var(--mm-profit); }
+.segment[aria-pressed="true"].tone-loss { color: var(--mm-loss); }
+.segment[aria-pressed="true"].tone-even { color: var(--mm-even); }
+.segment[aria-pressed="true"].tone-running { color: var(--mm-running); }
+
+/* ---- Pair picker ----------------------------------------------------------- */
+
+.pair-toggle { display: flex; align-items: center; width: 100%; text-align: left; }
+.pair-toggle::after { margin-left: auto; color: var(--mm-faint); }
+.pair-menu.dropdown-menu { width: min(320px, calc(100vw - 48px)); padding: 0.5rem; }
+.pair-list { max-height: min(300px, 50dvh); overflow-y: auto; }
+.pair-list .dropdown-item { display: flex; align-items: center; border-radius: 7px; font-weight: 500; }
+.pair-list .dropdown-item.active,
+.pair-list .dropdown-item:active { background: var(--mm-surface-2); color: var(--mm-text); }
+
+/* ---- Pills, tags, flags ---------------------------------------------------- */
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 6px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.pill-profit { background: rgba(4, 120, 87, 0.15); color: var(--mm-profit); }
+.pill-loss { background: rgba(220, 38, 38, 0.15); color: var(--mm-loss); }
+.pill-even { background: rgba(100, 116, 139, 0.15); color: var(--mm-even); }
+.pill-running { background: rgba(180, 83, 9, 0.15); color: var(--mm-running); }
+.pill-running::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+.tag {
+  padding: 0.125rem 0.375rem;
+  border: 1px solid var(--mm-line);
+  border-radius: 5px;
+  background: var(--mm-surface-2);
+  color: var(--mm-muted);
+  font-size: 0.6875rem;
+  white-space: nowrap;
+}
+.tag-list { display: flex; flex-wrap: wrap; gap: 0.25rem; max-width: 220px; }
+
+.flag {
+  display: inline-block;
+  margin-right: 0.375rem;
+  font-family: "Noto Color Emoji Flags", "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+  font-size: 1.05em;
+  font-weight: 400;
+  line-height: 1;
+}
+.metal {
+  display: inline-grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  margin-right: 0.375rem;
+  border-radius: 50%;
+  font-size: 0.53rem;
+  font-weight: 700;
+  vertical-align: -3px;
+}
+.metal-gold { background: linear-gradient(135deg, #f6d77a, #c9971c); color: #2a1d00; }
+.metal-silver { background: linear-gradient(135deg, #eef0f4, #9aa0ad); color: #1c1f26; }
+
+/* ---- Trade log ------------------------------------------------------------- */
+
+.trade-table {
+  --bs-table-bg: var(--mm-surface);
+  --bs-table-hover-bg: var(--mm-surface-2);
+  min-width: 1240px;
+  margin-bottom: 0;
+}
+.trade-table th {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--mm-muted);
+  white-space: nowrap;
+}
+.trade-table th,
+.trade-table td { padding: 0.75rem 0.875rem; }
+.trade-table tbody tr { cursor: pointer; }
+/* The Pairs column stays in place while the table scrolls sideways. */
+.trade-table th:first-child,
+.trade-table td:first-child { position: sticky; left: 0; z-index: 1; }
+.trade-table th.highlight { color: var(--mm-accent); }
+.trade-notes { max-width: 240px; color: var(--mm-muted); }
+
+/* Cuts long notes off after three lines. */
+.three-lines {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+/* A label on the left and its value on the right (trade card and trade details). */
+.detail-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  padding-block: 0.5rem;
+  border-bottom: 1px solid var(--mm-line);
+}
+.detail-row .tag-list { justify-content: flex-end; margin-left: auto; }
+
+/* The row of pair filters scrolls sideways on phones. */
+.pair-filter { display: flex; gap: 0.375rem; overflow-x: auto; scrollbar-width: none; }
+@media (min-width: 576px) {
+  .pair-filter { flex-wrap: wrap; }
+}
+
+.clickable { cursor: pointer; }
+.clickable:hover { border-color: var(--mm-faint); }
+
+/* ---- Photos ---------------------------------------------------------------- */
+
+.photo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.photo-grid li { position: relative; }
+.photo-grid img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border: 1px solid var(--mm-line);
+  border-radius: 9px;
+  background: var(--mm-surface-2);
+}
+.photo-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid var(--mm-line);
+  border-radius: 50%;
+  background: var(--mm-surface);
+  color: var(--mm-muted);
+  font-size: 0.75rem;
+}
+.drop-zone {
+  display: block;
+  padding: 1rem;
+  border: 1px dashed var(--mm-line);
+  border-radius: 10px;
+  font-size: 0.8125rem;
+  text-align: center;
+  cursor: pointer;
+}
+.drop-zone:focus-within { border-color: var(--mm-accent); }
+
+/* ---- Dashboard cards ------------------------------------------------------- */
+
+.stat-value { margin-top: 0.375rem; font-size: 1.375rem; font-weight: 600; line-height: 1.1; }
+@media (min-width: 576px) {
+  .stat-value { font-size: 1.625rem; }
+}
+.stat-foot { display: block; margin-top: 0.375rem; font-size: 0.75rem; color: var(--mm-muted); }
+
+.ratio-bar { display: flex; height: 6px; margin-top: 0.875rem; border-radius: 3px; overflow: hidden; background: var(--mm-surface-2); }
+
+.big-number { font-size: 2.5rem; font-weight: 600; line-height: 1.05; letter-spacing: -0.02em; }
+@media (min-width: 576px) {
+  .big-number { font-size: 3.25rem; }
+}
+@media (min-width: 992px) {
+  .big-number { font-size: 4rem; }
+}
+
+/* A button that looks like plain text, used for open positions. */
+.position-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.75rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--mm-line);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.position-row:last-child { border-bottom: 0; }
+
+/* One trading day on the Daily stats page. */
+.day-row {
+  display: grid;
+  grid-template-columns: 72px 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding-block: 0.75rem;
+  border-bottom: 1px solid var(--mm-line);
+}
+.day-row:last-child { border-bottom: 0; }
+@media (min-width: 576px) {
+  .day-row { grid-template-columns: 110px 1fr 90px 110px; }
+}
+
+/* Small coloured square, for the calendar legend and daily stats. */
+.dot { display: inline-block; width: 0.625rem; height: 0.625rem; border-radius: 3px; }
+.dot-profit { background: var(--mm-profit); }
+.dot-loss { background: var(--mm-loss); }
+.dot-even { background: var(--mm-even); }
+.dot-today { border: 1px solid var(--mm-accent); }
+
+/* ---- P&L calendar ---------------------------------------------------------- */
+
+.calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.25rem; }
+.calendar-days { flex: 1; }
+.calendar-cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  aspect-ratio: 1;
+  padding: 3px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--mm-surface-2);
+  font-size: 0.5625rem;
+}
+.calendar-cell.win { background: rgba(4, 120, 87, 0.15); border-color: rgba(4, 120, 87, 0.25); }
+.calendar-cell.loss { background: rgba(220, 38, 38, 0.15); border-color: rgba(220, 38, 38, 0.25); }
+.calendar-cell.flat { background: rgba(100, 116, 139, 0.15); }
+.calendar-cell.today { border-color: var(--mm-accent); }
+@media (min-width: 360px) {
+  .calendar-cell { padding: 4px; font-size: 0.625rem; }
+}
+@media (min-width: 576px) {
+  .calendar-grid { gap: 0.375rem; }
+  .calendar-cell { aspect-ratio: 1.15; padding: 0.375rem 7px; border-radius: 8px; font-size: 0.6875rem; }
+}
+@media (min-width: 992px) {
+  .calendar-days { grid-auto-rows: 1fr; }
+  .calendar-cell { aspect-ratio: auto; min-height: 3.5rem; }
+}
+
+/* ---- Market sessions timeline ---------------------------------------------- */
+
+.session-name { width: 4rem; flex-shrink: 0; font-size: 0.75rem; }
+.session-track { position: relative; flex: 1; height: 1rem; border-radius: 999px; background: var(--mm-surface-2); }
+.session-bar { position: absolute; top: 0; height: 100%; border-radius: 999px; }
+/* Lines up with the tracks: the name is 4rem wide plus a 0.5rem gap. */
+.session-scale { margin-left: 4.5rem; }
+.now-area { position: absolute; top: 0; bottom: 0; left: 4.5rem; right: 0; pointer-events: none; }
+.now-line { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--mm-loss); }
+
+/* ---- Other ----------------------------------------------------------------- */
+
+.empty-icon {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--mm-line);
+  border-radius: 50%;
+  background: var(--mm-surface-2);
+  color: var(--mm-accent);
+}
+.topic-button {
+  width: 100%;
+  height: 100%;
+  padding: 0.75rem;
+  border: 1px solid var(--mm-line);
+  border-radius: 10px;
+  background: var(--mm-page);
+  color: inherit;
+  text-align: left;
+}
+.topic-button[aria-pressed="true"] { border-color: var(--mm-accent); background: rgba(59, 130, 246, 0.1); }
+.placeholder-mark { padding: 0 0.25rem; border-radius: 4px; background: rgba(180, 83, 9, 0.15); font-weight: 500; color: var(--mm-text); }
+.legal-width { max-width: 56rem; margin-inline: auto; }
+.login-screen { min-height: calc(100dvh - 7rem); }
+.login-width { width: 100%; max-width: 400px; }

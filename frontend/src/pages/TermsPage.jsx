@@ -11,7 +11,7 @@ export default function TermsPage() {
         </P>
         <P>
           By using the Service you agree to these Terms &amp; Conditions. If you do not agree, please do not use it. You should also read our{" "}
-          <Link className="text-accent underline-offset-2 hover:underline" to="/privacy-policy">Privacy Policy</Link>, which explains how your data is
+          <Link to="/privacy-policy">Privacy Policy</Link>, which explains how your data is
           handled.
         </P>
       </Section>

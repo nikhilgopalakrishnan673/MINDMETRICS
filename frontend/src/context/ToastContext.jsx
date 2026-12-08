@@ -1,8 +1,12 @@
 // Short confirmation or error messages at the bottom of the screen.
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+// Show one with:  const { showToast } = useToast();  showToast("Saved");
+import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { Toast, ToastContainer } from "react-bootstrap";
 
 const ToastContext = createContext(null);
-const VISIBLE_MS = { success: 2200, error: 5000 };
+
+// How long each kind stays on screen, in milliseconds.
+const VISIBLE_FOR = { success: 2200, error: 5000 };
 
 export function ToastProvider({ children }) {
   const [toast, setToast] = useState(null); // { id, message, tone }
@@ -11,28 +15,26 @@ export function ToastProvider({ children }) {
     setToast({ id: Date.now(), message, tone });
   }, []);
 
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(null), VISIBLE_MS[toast.tone]);
-    return () => clearTimeout(timer);
-  }, [toast]);
-
   const value = useMemo(() => ({ showToast }), [showToast]);
 
   return (
     <ToastContext.Provider value={value}>
       {children}
-      {toast && (
-        <div
-          key={toast.id}
-          role={toast.tone === "error" ? "alert" : "status"}
-          className={`fixed bottom-[calc(24px+env(safe-area-inset-bottom,0px))] left-1/2 z-[60] max-w-[calc(100%-32px)] -translate-x-1/2 rounded-[10px] px-4 py-2.5 text-center font-semibold ${
-            toast.tone === "error" ? "bg-loss text-bg" : "bg-fg text-bg"
-          }`}
-        >
-          {toast.message}
-        </div>
-      )}
+      {/* zIndex keeps the message above the side panel. */}
+      <ToastContainer position="bottom-center" className="position-fixed p-3" style={{ zIndex: 1090 }}>
+        {toast && (
+          <Toast
+            key={toast.id}
+            autohide
+            delay={VISIBLE_FOR[toast.tone]}
+            onClose={() => setToast(null)}
+            bg={toast.tone === "error" ? "danger" : "dark"}
+            role={toast.tone === "error" ? "alert" : "status"}
+          >
+            <Toast.Body className="text-white text-center fw-semibold">{toast.message}</Toast.Body>
+          </Toast>
+        )}
+      </ToastContainer>
     </ToastContext.Provider>
   );
 }

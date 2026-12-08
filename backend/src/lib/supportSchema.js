@@ -1,6 +1,6 @@
-// The support form's rules, used by the form and by the API.
+// What a support message must look like. The frontend form has matching checks in utils/validateForms.js.
 import { z } from "zod";
-import { EMAIL_PATTERN, MAX_NAME_LENGTH, SUPPORT_TOPICS } from "../utils/validation.js";
+import { EMAIL_PATTERN, MAX_NAME_LENGTH, SUPPORT_TOPICS } from "../rules/utils/validation.js";
 
 export const supportSchema = z.object({
   topic: z.enum(SUPPORT_TOPICS),

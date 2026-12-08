@@ -1,24 +1,27 @@
-// Building blocks shared by the Terms and Privacy pages.
+// Building blocks used by both the Terms and the Privacy pages.
+import { Card } from "react-bootstrap";
 import { CONTACT_EMAIL, LEGAL_LAST_UPDATED } from "../../config.js";
 import PageHeader from "../layout/PageHeader.jsx";
 
-/** Marks a detail you still have to fill in. It is highlighted so it can't be missed or mistaken for real text. */
+/** A detail you still have to fill in. Highlighted so it isn't mistaken for real text. */
 export function Placeholder({ children }) {
-  return <span className="rounded bg-run/15 px-1 font-medium text-fg">[{children}]</span>;
+  return <span className="placeholder-mark">[{children}]</span>;
 }
 
-/** Page frame: title, last-updated line, draft notice, then the sections. */
+/** The page frame: title, date, "draft" notice, then the sections. */
 export default function LegalDocument({ title, children }) {
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="legal-width">
       <PageHeader title={title} subtitle={`Last updated: ${LEGAL_LAST_UPDATED}`} />
-      <article className="card p-5 sm:p-8">
-        <p className="mb-8 rounded-[9px] border border-run/40 bg-run/10 p-3 text-[0.8125rem] text-fg">
-          <b>Draft template.</b> Anything shown as a highlighted <Placeholder>placeholder</Placeholder> still needs your real details. Have a
-          qualified legal professional review this page before you rely on it.
-        </p>
-        <div className="flex flex-col gap-8">{children}</div>
-      </article>
+      <Card as="article">
+        <Card.Body className="p-md-4">
+          <p className="alert alert-warning small mb-4">
+            <b>Draft template.</b> Anything shown as a highlighted <Placeholder>placeholder</Placeholder> still needs your real
+            details. Have a qualified legal professional review this page before you rely on it.
+          </p>
+          <div className="d-flex flex-column gap-4">{children}</div>
+        </Card.Body>
+      </Card>
     </div>
   );
 }
@@ -26,8 +29,8 @@ export default function LegalDocument({ title, children }) {
 /** One numbered section with a heading. */
 export function Section({ number, title, children }) {
   return (
-    <section className="flex flex-col gap-3">
-      <h2 className="text-lg">
+    <section className="d-flex flex-column gap-2">
+      <h2 className="fs-5">
         {number}. {title}
       </h2>
       {children}
@@ -36,30 +39,25 @@ export function Section({ number, title, children }) {
 }
 
 export function P({ children }) {
-  return <p className="leading-relaxed text-muted">{children}</p>;
-}
-
-/** The contact sentence for the last section: a real email link when one is set in config.js, otherwise a placeholder. */
-export function ContactDetails() {
-  return (
-    <P>
-      {CONTACT_EMAIL ? (
-        <>
-          You can contact us at{" "}
-          <a className="text-accent underline-offset-2 hover:underline" href={`mailto:${CONTACT_EMAIL}`}>
-            {CONTACT_EMAIL}
-          </a>
-          .
-        </>
-      ) : (
-        <>
-          Contact details: <Placeholder>contact email address and, if required, postal address</Placeholder>
-        </>
-      )}
-    </P>
-  );
+  return <p className="text-muted lh-lg mb-0">{children}</p>;
 }
 
 export function List({ children }) {
-  return <ul className="flex list-disc flex-col gap-1.5 pl-5 leading-relaxed text-muted marker:text-faint">{children}</ul>;
+  return <ul className="text-muted lh-lg mb-0">{children}</ul>;
+}
+
+/** The contact line: a real email link when one is set in config.js, otherwise a placeholder. */
+export function ContactDetails() {
+  if (!CONTACT_EMAIL) {
+    return (
+      <P>
+        Contact details: <Placeholder>contact email address and, if required, postal address</Placeholder>
+      </P>
+    );
+  }
+  return (
+    <P>
+      You can contact us at <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
+    </P>
+  );
 }

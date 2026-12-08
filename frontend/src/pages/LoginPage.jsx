@@ -1,14 +1,14 @@
-// Log in, create an account, or (when signed in) edit your profile and log out.
-// The header is hidden here; when signed in, ✕ or Esc goes back to Home.
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, useWatch } from "react-hook-form";
+// Log in, create an account, or (when logged in) edit your profile and log out.
+// The header is hidden here; when logged in, ✕ or Esc goes back to Home.
+import { useState } from "react";
+import { Button, Card, Form } from "react-bootstrap";
 import { Link, useLocation, useNavigate } from "react-router";
 import Field from "../components/common/Field.jsx";
 import Brand from "../components/layout/Brand.jsx";
 import { useProfile } from "../context/ProfileContext.jsx";
 import { useToast } from "../context/ToastContext.jsx";
-import { loginSchema, profileSchema, registerSchema } from "../forms/schemas.js";
 import { useEscapeKey } from "../hooks/useEscapeKey.js";
+import { validateAccount } from "../utils/validateForms.js";
 
 const FIELDS = {
   name: { label: "Name", type: "text", placeholder: "Your name", autoComplete: "name" },
@@ -17,70 +17,108 @@ const FIELDS = {
   currentPassword: { label: "Current password", type: "password", placeholder: "Needed to change your email", autoComplete: "current-password" },
 };
 
-const SCHEMAS = { login: loginSchema, register: registerSchema, profile: profileSchema };
+const HEADINGS = {
+  login: "Log in",
+  register: "Create account",
+  profile: "Your profile",
+};
 
+/** @param {"login" | "register" | "profile"} view which form to show */
 function AccountForm({ view, onDone }) {
-  const { profile, logIn, register: createAccount, logOut, saveProfile } = useProfile();
+  const { profile, logIn, register, logOut, saveProfile } = useProfile();
   const { showToast } = useToast();
-  const {
-    register,
-    handleSubmit,
-    control,
-    setError,
-    formState: { errors, isSubmitting },
-  } = useForm({
-    resolver: zodResolver(SCHEMAS[view]),
-    defaultValues: { name: profile?.name ?? "", email: profile?.email ?? "", password: "", currentPassword: "" },
+  const [values, setValues] = useState({
+    name: profile?.name ?? "",
+    email: profile?.email ?? "",
+    password: "",
+    currentPassword: "",
   });
-  const email = useWatch({ control, name: "email" });
-  const emailChanged = view === "profile" && email.trim().toLowerCase() !== profile?.email;
+  const [errors, setErrors] = useState({});
+  const [submitting, setSubmitting] = useState(false);
 
-  const fields = {
-    login: ["email", "password"],
-    register: ["name", "email", "password"],
-    profile: emailChanged ? ["name", "email", "currentPassword"] : ["name", "email"],
-  }[view];
+  // The current password is only asked for when the email is being changed.
+  const emailChanged = view === "profile" && values.email.trim().toLowerCase() !== profile?.email;
 
-  const showError = (error) => {
-    const known = Object.entries(error.fields ?? {}).filter(([field]) => fields.includes(field));
-    known.forEach(([field, message], i) => setError(field, { message }, { shouldFocus: i === 0 }));
-    if (!known.length) showToast(error.message, "error");
-  };
+  let fields = ["email", "password"];
+  if (view === "register") fields = ["name", "email", "password"];
+  if (view === "profile") fields = ["name", "email"];
+  if (emailChanged) fields = ["name", "email", "currentPassword"];
 
-  const submit = handleSubmit(async (values) => {
+  function change(name, value) {
+    setValues((current) => ({ ...current, [name]: value }));
+    setErrors((current) => ({ ...current, [name]: undefined }));
+  }
+
+  /** Shows server messages under their fields, or as a pop-up message. */
+  function showServerError(error) {
+    const forThisForm = Object.entries(error.fields ?? {}).filter(([field]) => fields.includes(field));
+    if (forThisForm.length > 0) {
+      setErrors(Object.fromEntries(forThisForm));
+    } else {
+      showToast(error.message, "error");
+    }
+  }
+
+  async function submit(event) {
+    event.preventDefault(); // stop the browser reloading the page
+
+    const problems = validateAccount(view, values);
+    if (Object.keys(problems).length > 0) {
+      setErrors(problems);
+      return;
+    }
+
+    // Send only the boxes this form shows.
+    const details = Object.fromEntries(fields.map((field) => [field, values[field]]));
+    const actions = { login: logIn, register, profile: saveProfile };
+
+    setSubmitting(true);
     try {
-      await { login: logIn, register: createAccount, profile: saveProfile }[view](values);
+      await actions[view](details);
       onDone();
     } catch (error) {
-      showError(error);
+      showServerError(error);
+    } finally {
+      setSubmitting(false);
     }
-  });
+  }
 
-  const handleLogOut = async () => {
+  async function handleLogOut() {
     try {
       await logOut();
       showToast("Logged out. Your trades are saved in your account.");
     } catch (error) {
       showToast(error.message, "error");
     }
-  };
+  }
 
   return (
-    <form className="flex flex-col gap-4" noValidate onSubmit={submit}>
+    <Form noValidate onSubmit={submit} className="d-flex flex-column gap-3">
       {fields.map((name) => {
-        const { label, ...input } = FIELDS[name];
-        if (name === "password" && view === "register") Object.assign(input, { autoComplete: "new-password", placeholder: "At least 8 characters" });
+        const { label, ...inputProps } = FIELDS[name];
+        if (name === "password" && view === "register") {
+          inputProps.autoComplete = "new-password";
+          inputProps.placeholder = "At least 8 characters";
+        }
         return (
-          <Field key={name} label={label} htmlFor={`l-${name}`} error={errors[name]?.message}>
-            <input className={`input ${errors[name] ? "border-loss" : ""}`} id={`l-${name}`} {...input} {...register(name)} />
+          <Field key={name} label={label} htmlFor={`account-${name}`} error={errors[name]}>
+            <Form.Control
+              id={`account-${name}`}
+              {...inputProps}
+              isInvalid={Boolean(errors[name])}
+              value={values[name]}
+              onChange={(event) => change(name, event.target.value)}
+            />
           </Field>
         );
       })}
-      <button className="btn btn-primary min-h-11 disabled:opacity-60" type="submit" disabled={isSubmitting}>
+      <Button type="submit" disabled={submitting}>
         {view === "profile" ? "Save" : "Continue"}
-      </button>
-      {view === "profile" && <button className="btn min-h-11" type="button" onClick={handleLogOut}>Log out</button>}
-    </form>
+      </Button>
+      {view === "profile" && (
+        <Button variant="light" onClick={handleLogOut}>Log out</Button>
+      )}
+    </Form>
   );
 }
 
@@ -90,42 +128,44 @@ export default function LoginPage({ mode = "login" }) {
   const location = useLocation();
   const view = profile ? "profile" : mode;
 
-  useEscapeKey(() => navigate("/"), !!profile);
+  useEscapeKey(() => navigate("/"), Boolean(profile));
 
-  // Return to the page that asked for a login, otherwise Home.
+  // Go back to the page that asked for a login, otherwise Home.
   const done = () => navigate(location.state?.from ?? "/", { replace: true });
 
-  const heading = { login: "Log in", register: "Create account", profile: "Your profile" }[view];
-  const subtitle = {
-    login: "Pick up where you left off.",
-    register: "Start your trading journal.",
-    profile: `Logged in as ${profile?.name}.`,
-  }[view];
+  let subtitle = "Pick up where you left off.";
+  if (view === "register") subtitle = "Start your trading journal.";
+  if (view === "profile") subtitle = `Logged in as ${profile.name}.`;
 
   return (
-    <div className="grid min-h-[calc(100dvh-7rem)] place-items-center py-4">
-      <section className="card relative flex w-full max-w-[400px] flex-col gap-[22px] p-6 sm:p-8">
+    <div className="login-screen d-flex justify-content-center align-items-center">
+      <Card as="section" className="login-width position-relative">
         {profile && (
-          <Link className="absolute top-2 right-2 grid size-10 place-items-center rounded-lg border border-transparent text-base text-muted no-underline hover:border-line hover:bg-surface-2 hover:text-fg sm:top-3 sm:right-3 sm:size-8" to="/" aria-label="Close and go back to Home" title="Close">✕</Link>
+          <Link className="btn-close position-absolute top-0 end-0 m-3" to="/" aria-label="Close and go back to Home" title="Close" />
         )}
-        <div className="flex justify-center text-lg"><Brand /></div>
-        <div className="text-center">
-          <h1 className="text-2xl">{heading}</h1>
-          <p className="sub">{subtitle}</p>
-        </div>
-        <AccountForm key={view} view={view} onDone={done} />
-        {!profile && (
-          <div className="text-center text-[0.8125rem] text-muted">
-            {view === "login" ? "New here? " : "Already have an account? "}
-            <Link className="inline-block py-1 font-semibold text-accent" to={view === "login" ? "/register" : "/login"} state={location.state}>
-              {view === "login" ? "Create an account" : "Log in"}
-            </Link>
+        <Card.Body className="d-flex flex-column gap-3 p-4">
+          <div className="d-flex justify-content-center fs-5"><Brand /></div>
+          <div className="text-center">
+            <h1 className="fs-4">{HEADINGS[view]}</h1>
+            <p className="text-muted mt-1">{subtitle}</p>
           </div>
-        )}
-        <div className="text-center text-xs text-faint">
-          Your journal is saved to your account. <Link className="inline-block py-2 text-muted" to="/support">Contact support</Link>
-        </div>
-      </section>
+
+          {/* key={view} gives each form its own fresh state */}
+          <AccountForm key={view} view={view} onDone={done} />
+
+          {!profile && (
+            <div className="text-center small text-muted">
+              {view === "login" ? "New here? " : "Already have an account? "}
+              <Link className="fw-semibold text-decoration-none" to={view === "login" ? "/register" : "/login"} state={location.state}>
+                {view === "login" ? "Create an account" : "Log in"}
+              </Link>
+            </div>
+          )}
+          <div className="text-center small text-faint">
+            Your journal is saved to your account. <Link className="text-muted text-decoration-none" to="/support">Contact support</Link>
+          </div>
+        </Card.Body>
+      </Card>
     </div>
   );
 }

@@ -1,6 +1,7 @@
-// Site header: logo, page links, "Log trade" button, account avatar.
-// Below 768px the links move into a menu opened by the menu button.
-import { useCallback, useEffect, useState } from "react";
+// Site header: logo, page links, "Log trade" button and account circle.
+// Below 768px the links fold into a menu opened by the menu button.
+import { useCallback, useState } from "react";
+import { Button, Container, Nav, Navbar } from "react-bootstrap";
 import { Link } from "react-router";
 import { useProfile } from "../../context/ProfileContext.jsx";
 import { useTradePanel } from "../../context/TradePanelContext.jsx";
@@ -14,7 +15,17 @@ const NAV_ITEMS = [
   { route: "support", label: "Support" },
 ];
 
-export default function Navbar({ route }) {
+/** The outline of a person, shown when nobody is logged in. */
+function PersonIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+      <circle cx="7" cy="4.5" r="2.5" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M2 12.5c.6-2.3 2.6-3.5 5-3.5s4.4 1.2 5 3.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export default function SiteHeader({ route }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const { profile } = useProfile();
   const { openNewTrade } = useTradePanel();
@@ -22,80 +33,42 @@ export default function Navbar({ route }) {
 
   useEscapeKey(closeMenu, menuOpen);
 
-  // Close the menu after navigating, and when the screen grows to tablet width.
-  useEffect(() => {
-    closeMenu();
-  }, [route, closeMenu]);
-  useEffect(() => {
-    const onResize = () => window.innerWidth >= 768 && closeMenu();
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, [closeMenu]);
-
   const initial = profile?.name?.trim()[0]?.toUpperCase();
+  const accountLabel = profile ? `Account: ${profile.name}` : "Log in";
+
+  function logTrade() {
+    closeMenu();
+    openNewTrade();
+  }
 
   return (
-    <header className="sticky top-[env(safe-area-inset-top,0px)] z-30 border-b border-line bg-bg/90 backdrop-blur-md">
-      <div className="gutter mx-auto flex max-w-page items-center gap-3 py-3.5 md:gap-4 md:py-[22px] lg:gap-6 2xl:max-w-page-wide">
-        <Link className="-my-2 flex items-center py-2 text-base text-fg no-underline" to="/" aria-label="MIND METRICS, home">
+    <Navbar expand="md" sticky="top" className="site-header" expanded={menuOpen} onToggle={setMenuOpen}>
+      <Container fluid className="page-container">
+        <Navbar.Brand as={Link} to="/" onClick={closeMenu} aria-label="MIND METRICS, home">
           <Brand />
-        </Link>
-        <nav className="hidden min-w-0 flex-1 gap-1 md:flex" aria-label="Main">
-          {NAV_ITEMS.map((item) => (
-            <Link
-              key={item.route}
-              to={`/${item.route}`}
-              aria-current={route === item.route ? "page" : undefined}
-              className="rounded-[9px] px-2.5 py-2 text-[0.9375rem] font-medium whitespace-nowrap lg:px-3.5 text-muted no-underline hover:bg-surface hover:text-fg aria-[current=page]:bg-surface-2 aria-[current=page]:text-fg"
-            >
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-        <div className="ml-auto flex items-center gap-2 sm:gap-2.5 md:ml-0">
-          <button className="btn btn-primary px-3 sm:px-3.5" type="button" onClick={() => { closeMenu(); openNewTrade(); }}>
-            <span aria-hidden="true">+</span> Log<span className="hidden sm:inline"> trade</span>
-          </button>
-          <Link
-            to="/login"
-            title={profile ? `Account: ${profile.name}` : "Log in"}
-            aria-label={profile ? `Account: ${profile.name}` : "Log in"}
-            className="grid size-10 place-items-center rounded-full border border-line bg-surface-2 text-xs font-semibold text-muted no-underline lg:size-[30px]"
-          >
-            {initial || (
-              <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-                <circle cx="7" cy="4.5" r="2.5" stroke="currentColor" strokeWidth="1.4" />
-                <path d="M2 12.5c.6-2.3 2.6-3.5 5-3.5s4.4 1.2 5 3.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-              </svg>
-            )}
+        </Navbar.Brand>
+
+        {/* "order-md-last" moves these to the far right once the links are visible. */}
+        <div className="d-flex align-items-center gap-2 ms-auto order-md-last">
+          <Button variant="primary" onClick={logTrade}>
+            <span>+ Log<span className="d-none d-sm-inline"> trade</span></span>
+          </Button>
+          <Link to="/login" onClick={closeMenu} className="avatar" title={accountLabel} aria-label={accountLabel}>
+            {initial || <PersonIcon />}
           </Link>
-          <button
-            type="button"
-            className="grid size-10 cursor-pointer place-items-center rounded-[9px] border border-line bg-surface text-fg md:hidden"
-            aria-expanded={menuOpen}
-            aria-controls="mobile-menu"
-            aria-label={menuOpen ? "Close menu" : "Open menu"}
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-              <path d="M2 4.5h14M2 9h14M2 13.5h14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-            </svg>
-          </button>
+          <Navbar.Toggle aria-controls="main-menu" label={menuOpen ? "Close menu" : "Open menu"} />
         </div>
-      </div>
-      <nav id="mobile-menu" className="gutter border-t border-line pt-2 pb-3 md:hidden" aria-label="Main" hidden={!menuOpen}>
-        {NAV_ITEMS.map((item) => (
-          <Link
-            key={item.route}
-            to={`/${item.route}`}
-            aria-current={route === item.route ? "page" : undefined}
-            onClick={closeMenu}
-            className="flex min-h-12 items-center rounded-[9px] px-3 text-base font-medium text-muted no-underline aria-[current=page]:bg-surface-2 aria-[current=page]:text-fg"
-          >
-            {item.label}
-          </Link>
-        ))}
-      </nav>
-    </header>
+
+        <Navbar.Collapse id="main-menu">
+          <Nav className="ms-md-3 gap-1">
+            {NAV_ITEMS.map((item) => (
+              <Nav.Link key={item.route} as={Link} to={`/${item.route}`} active={route === item.route} onClick={closeMenu}>
+                {item.label}
+              </Nav.Link>
+            ))}
+          </Nav>
+        </Navbar.Collapse>
+      </Container>
+    </Navbar>
   );
 }

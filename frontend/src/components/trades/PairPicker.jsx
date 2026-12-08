@@ -1,107 +1,98 @@
-// Searchable list of every pair, grouped, with the stronger currency's flag.
-import { useEffect, useRef, useState } from "react";
+// Choose a trading pair from a searchable, grouped drop-down list.
+import { useState } from "react";
+import { Dropdown, Form } from "react-bootstrap";
 import { INDICES, PAIR_GROUPS } from "../../rules/constants/pairs.js";
 import { strongCurrency } from "../../utils/flags.js";
 import PairLabel from "../common/PairLabel.jsx";
 
-const normalise = (text) => text.trim().toUpperCase().replace(/\s+/g, "");
+/** Upper case without spaces, so "eur usd" matches "EUR/USD". */
+function tidy(text) {
+  return text.trim().toUpperCase().replace(/\s+/g, "");
+}
 
-function matches(pair, query) {
-  if (!query) return true;
-  return (
-    pair.replace("/", "").includes(query.replace("/", "")) ||
-    pair.includes(query) ||
-    normalise(INDICES[pair] ?? "").includes(query)
-  );
+function matches(pair, search) {
+  if (!search) return true;
+
+  const withoutSlash = pair.replace("/", "").includes(search.replace("/", ""));
+  const indexName = tidy(INDICES[pair] ?? "").includes(search);
+  return withoutSlash || pair.includes(search) || indexName;
+}
+
+/** The groups that still have matching pairs, as [groupName, pairs]. */
+function filterGroups(search) {
+  const groups = [];
+  for (const [groupName, pairs] of Object.entries(PAIR_GROUPS)) {
+    const found = pairs.filter((pair) => matches(pair, search));
+    if (found.length > 0) groups.push([groupName, found]);
+  }
+  return groups;
 }
 
 export default function PairPicker({ value, onChange, invalid }) {
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const rootRef = useRef(null);
-  const buttonRef = useRef(null);
+  const [search, setSearch] = useState("");
+  const groups = filterGroups(tidy(search));
 
-  // Close when clicking anywhere outside the picker.
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (e) => !rootRef.current?.contains(e.target) && setOpen(false);
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, [open]);
+  function toggle(nextOpen) {
+    if (nextOpen) setSearch("");
+    setOpen(nextOpen);
+  }
 
-  const q = normalise(query);
-  const groups = Object.entries(PAIR_GROUPS)
-    .map(([group, pairs]) => [group, pairs.filter((p) => matches(p, q))])
-    .filter(([, pairs]) => pairs.length);
-
-  const choose = (pair) => {
+  function choose(pair) {
     onChange(pair);
     setOpen(false);
-    buttonRef.current?.focus();
-  };
+  }
 
-  const onSearchKey = (e) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
+  function handleSearchKey(event) {
+    // Enter picks the first match.
+    if (event.key === "Enter") {
+      event.preventDefault();
       const first = groups[0]?.[1][0];
       if (first) choose(first);
     }
-    if (e.key === "Escape") {
-      e.preventDefault(); // keep the panel open; only close the list
+    // Esc closes only this list, not the whole side panel.
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
       setOpen(false);
-      buttonRef.current?.focus();
     }
-  };
+  }
 
   return (
-    <div className="relative" ref={rootRef}>
-      <button
-        ref={buttonRef}
-        type="button"
-        id="pair"
-        className={`input flex cursor-pointer items-center gap-0.5 text-left ${invalid ? "border-loss" : ""}`}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        onClick={() => { setQuery(""); setOpen((o) => !o); }}
-      >
+    <Dropdown show={open} onToggle={toggle}>
+      <Dropdown.Toggle as="button" type="button" id="pair" className={`form-control pair-toggle ${invalid ? "is-invalid" : ""}`}>
         <PairLabel pair={value} bold />
-        <span className="ml-auto text-[0.6875rem] text-faint" aria-hidden="true">▼</span>
-      </button>
-      {open && (
-        <div className="absolute inset-x-0 top-[calc(100%+6px)] z-10 rounded-[10px] border border-line bg-surface p-2 shadow-[0_14px_34px_rgba(15,23,42,.12)] min-[400px]:right-auto min-[400px]:w-[min(320px,calc(100vw-48px))]">
-          <input
-            className="input"
-            autoFocus
-            autoComplete="off"
-            placeholder="Search, e.g. GBP or EURJPY"
-            aria-label="Search pairs"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={onSearchKey}
-          />
-          <div className="mt-1.5 max-h-[min(300px,50dvh)] overflow-y-auto overscroll-contain" role="listbox">
-            {groups.length === 0 && <div className="py-5 text-center text-muted">No pair matches “{query.trim()}”</div>}
-            {groups.map(([group, pairs]) => (
-              <div key={group}>
-                <div className="px-2 pt-2.5 pb-1 text-[0.6875rem] tracking-[0.06em] text-faint uppercase">{group}</div>
-                {pairs.map((pair) => (
-                  <button
-                    key={pair}
-                    type="button"
-                    role="option"
-                    aria-selected={pair === value}
-                    onClick={() => choose(pair)}
-                    className="flex min-h-10 w-full cursor-pointer items-center rounded-[7px] border-0 bg-transparent px-2 text-left font-medium hover:bg-surface aria-selected:bg-surface sm:min-h-9"
-                  >
-                    <PairLabel pair={pair} />
-                    <span className="ml-auto text-[0.6875rem] font-normal text-faint">{INDICES[pair] ?? strongCurrency(pair)}</span>
-                  </button>
-                ))}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
+      </Dropdown.Toggle>
+
+      <Dropdown.Menu className="pair-menu">
+        {open && (
+          <>
+            <Form.Control
+              autoFocus
+              autoComplete="off"
+              placeholder="Search, e.g. GBP or EURJPY"
+              aria-label="Search pairs"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              onKeyDown={handleSearchKey}
+            />
+            <div className="pair-list mt-2">
+              {groups.length === 0 && <div className="text-center text-muted py-3">No pair matches “{search.trim()}”</div>}
+              {groups.map(([groupName, pairs]) => (
+                <div key={groupName}>
+                  <Dropdown.Header className="px-2">{groupName}</Dropdown.Header>
+                  {pairs.map((pair) => (
+                    <Dropdown.Item key={pair} as="button" type="button" className="px-2" active={pair === value} onClick={() => choose(pair)}>
+                      <PairLabel pair={pair} />
+                      <span className="ms-auto hint">{INDICES[pair] ?? strongCurrency(pair)}</span>
+                    </Dropdown.Item>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </Dropdown.Menu>
+    </Dropdown>
   );
 }

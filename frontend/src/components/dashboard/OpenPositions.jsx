@@ -1,47 +1,42 @@
+import { Card } from "react-bootstrap";
 import { useTradePanel } from "../../context/TradePanelContext.jsx";
 import { formatShortDate } from "../../rules/utils/dates.js";
 import { formatMoney, orDash, pnlClass } from "../../utils/format.js";
 import PairLabel from "../common/PairLabel.jsx";
 import Pill from "../common/Pill.jsx";
 
-/** Trades marked RUNNING. Tap one to see details, edit it or close it out. */
+/** Trades marked RUNNING. Tap one to see, edit or close it. */
 export default function OpenPositions({ trades }) {
   const { openTradeDetails } = useTradePanel();
 
   return (
-    <section className="card">
-      <div className="mb-3.5 flex items-center justify-between gap-3">
-        <h2 className="text-base">Open positions</h2>
-        <span className="label">{trades.length} running</span>
-      </div>
-      {trades.length === 0 ? (
-        <p className="py-5 text-center text-muted">No open positions. Trades marked RUNNING show up here.</p>
-      ) : (
-        <div className="flex flex-col divide-y divide-line">
-          {trades.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => openTradeDetails(t.id)}
-              className="grid cursor-pointer grid-cols-[1fr_auto] gap-x-3 gap-y-1 bg-transparent py-3.5 text-left first:pt-1 hover:opacity-90"
-            >
-              <div className="min-w-0">
-                <div className="text-[0.9375rem] font-semibold"><PairLabel pair={t.pair} /> <Pill value={t.type} /></div>
-                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted">
-                  <span>Opened {formatShortDate(t.date)}</span><span aria-hidden="true">·</span>
-                  <span>Risk {orDash(t.riskLevel)}</span><span aria-hidden="true">·</span>
-                  <span>Target {t.rrRatio === null ? "—" : `${t.rrRatio}R`}</span><span aria-hidden="true">·</span>
-                  <span>{orDash(t.entryMethod)}</span>
-                </div>
-              </div>
-              <div className="text-right">
-                <div className={`num text-[1.0625rem] font-semibold ${pnlClass(t.pnl)}`}>{formatMoney(t.pnl)}</div>
-                <div className="hint">unrealised</div>
-              </div>
-            </button>
-          ))}
+    <Card as="section">
+      <Card.Body>
+        <div className="d-flex justify-content-between align-items-center gap-3 mb-2">
+          <h2 className="fs-6">Open positions</h2>
+          <span className="label">{trades.length} running</span>
         </div>
-      )}
-    </section>
+
+        {trades.length === 0 && (
+          <p className="text-center text-muted py-3">No open positions. Trades marked RUNNING show up here.</p>
+        )}
+
+        {trades.map((trade) => (
+          <button key={trade.id} type="button" className="position-row" onClick={() => openTradeDetails(trade.id)}>
+            <div className="min-w-0">
+              <div className="fw-semibold"><PairLabel pair={trade.pair} /> <Pill value={trade.type} /></div>
+              <div className="small text-muted mt-1">
+                Opened {formatShortDate(trade.date)} · Risk {orDash(trade.riskLevel)} · Target{" "}
+                {trade.rrRatio === null ? "—" : `${trade.rrRatio}R`} · {orDash(trade.entryMethod)}
+              </div>
+            </div>
+            <div className="text-end">
+              <div className={`num fs-6 fw-semibold ${pnlClass(trade.pnl)}`}>{formatMoney(trade.pnl)}</div>
+              <div className="hint">unrealised</div>
+            </div>
+          </button>
+        ))}
+      </Card.Body>
+    </Card>
   );
 }

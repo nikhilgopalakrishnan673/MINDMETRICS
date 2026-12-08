@@ -31,12 +31,12 @@ function Layout() {
   }, [route]);
 
   // Wait to learn who is signed in, so pages never flash the wrong state.
-  if (loading) return <div className="grid min-h-dvh place-items-center text-muted" role="status">Loading…</div>;
+  if (loading) return <div className="d-flex min-vh-100 align-items-center justify-content-center text-muted" role="status">Loading…</div>;
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="d-flex flex-column min-vh-100">
       {!bare && <Navbar route={route} />}
-      <main className="gutter mx-auto w-full max-w-page flex-1 pt-6 pb-16 sm:pt-8 2xl:max-w-page-wide">
+      <main className="page-container flex-grow-1 pt-4 pb-5">
         <Routes>
           <Route element={<RequireAuth />}>
             <Route path="/" element={<HomePage />} />

@@ -16,7 +16,7 @@ export function formatCompact(amount) {
 }
 
 /** Text colour class for a profit or loss figure. */
-export const pnlClass = (amount) => (amount > 0 ? "text-profit" : amount < 0 ? "text-loss" : "");
+export const pnlClass = (amount) => (amount > 0 ? "text-success" : amount < 0 ? "text-danger" : "");
 
 export const formatPercent = (value) => `${Math.round(value)}%`;
 
@@ -24,4 +24,3 @@ export const formatPercent = (value) => `${Math.round(value)}%`;
 export const orDash = (value) => (value === null || value === undefined || value === "" ? "—" : value);
 
 export const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
-export { EMAIL_PATTERN } from "../rules/utils/validation.js";

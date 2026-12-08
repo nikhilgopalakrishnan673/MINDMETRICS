@@ -4,7 +4,7 @@ import { Router } from "express";
 import { prisma } from "../db.js";
 import { optionalAuth } from "../middleware/auth.js";
 import { limiter } from "../middleware/security.js";
-import { supportSchema } from "../rules/schemas/support.js";
+import { supportSchema } from "../lib/supportSchema.js";
 
 export default function supportRoutes(config) {
   const router = Router();

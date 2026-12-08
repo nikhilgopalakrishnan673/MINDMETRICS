@@ -1,6 +1,7 @@
 import "@fontsource-variable/rubik/wght.css";
 import "@fontsource-variable/rubik/wght-italic.css";
-import "./styles/main.css";
+import "bootstrap/dist/css/bootstrap.min.css";
+import "./styles/main.css"; // after Bootstrap, so our colours win
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
