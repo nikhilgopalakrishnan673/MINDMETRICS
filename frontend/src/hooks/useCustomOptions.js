@@ -1,48 +1,64 @@
 // The trader's own entry methods, confluences and risk levels, saved to their account.
-import { DEFAULT_OPTIONS } from "../rules/constants/journalOptions.js";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useMemo } from "react";
+// `key` is "entry", "pos", "neg" or "risk".
+import { useEffect, useState } from "react";
 import * as api from "../api/endpoints.js";
-import { useProfile } from "../context/ProfileContext.jsx";
-
-const NONE = [];
+import { DEFAULT_OPTIONS } from "../rules/constants/journalOptions.js";
 
 export function useCustomOptions() {
-  const { profile } = useProfile();
-  const queryClient = useQueryClient();
-  const queryKey = useMemo(() => ["options", profile?.id], [profile?.id]);
-  const { data: saved = NONE } = useQuery({ queryKey, queryFn: api.fetchOptions, enabled: !!profile });
+  const [saved, setSaved] = useState([]); // [{ id, kind, value }]
 
-  const custom = useCallback((key) => saved.filter((o) => o.kind === key).map((o) => o.value), [saved]);
+  // Load once, when the trade form opens.
+  useEffect(() => {
+    let stillOpen = true;
 
-  /** Defaults followed by the trader's own options. */
-  const optionsFor = useCallback((key) => [...DEFAULT_OPTIONS[key], ...custom(key)], [custom]);
+    api
+      .fetchOptions()
+      .then((options) => {
+        if (stillOpen) setSaved(options);
+      })
+      .catch(() => {
+        // The built-in options still work, so a failed load isn't shown as an error.
+      });
 
-  /** Adds an option (or returns the existing one with the same name). Rejects if saving fails. */
-  const addOption = useCallback(
-    async (key, value) => {
-      const existing = optionsFor(key).find((o) => o.toLowerCase() === value.toLowerCase());
-      if (existing) return existing;
-      const option = await api.createOption({ kind: key, value });
-      if (option.id) {
-        queryClient.setQueryData(queryKey, (current = []) => [...current.filter((o) => o.id !== option.id), option]);
-      }
-      return option.value;
-    },
-    [optionsFor, queryClient, queryKey],
-  );
+    return () => {
+      stillOpen = false;
+    };
+  }, []);
 
-  const removeOption = useCallback(
-    async (key, value) => {
-      const option = saved.find((o) => o.kind === key && o.value === value);
-      if (!option) return;
-      await api.deleteOption(option.id);
-      queryClient.setQueryData(queryKey, (current = []) => current.filter((o) => o.id !== option.id));
-    },
-    [saved, queryClient, queryKey],
-  );
+  /** The names the trader added to one list. */
+  function customValues(key) {
+    return saved.filter((option) => option.kind === key).map((option) => option.value);
+  }
 
-  const isCustom = useCallback((key, value) => custom(key).includes(value), [custom]);
+  /** The built-in options followed by the trader's own. */
+  function optionsFor(key) {
+    return [...DEFAULT_OPTIONS[key], ...customValues(key)];
+  }
 
-  return { optionsFor, addOption, removeOption, isCustom };
+  /** True for options the trader may remove. */
+  function isCustom(key, value) {
+    return customValues(key).includes(value);
+  }
+
+  /** Saves a new option and returns its name. An existing name is reused. */
+  async function addOption(key, value) {
+    const existing = optionsFor(key).find((name) => name.toLowerCase() === value.toLowerCase());
+    if (existing) return existing;
+
+    const option = await api.createOption({ kind: key, value });
+    if (option.id) {
+      setSaved((current) => [...current.filter((item) => item.id !== option.id), option]);
+    }
+    return option.value;
+  }
+
+  async function removeOption(key, value) {
+    const option = saved.find((item) => item.kind === key && item.value === value);
+    if (!option) return;
+
+    await api.deleteOption(option.id);
+    setSaved((current) => current.filter((item) => item.id !== option.id));
+  }
+
+  return { optionsFor, isCustom, addOption, removeOption };
 }

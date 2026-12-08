@@ -1,48 +1,111 @@
-// One function per server action. Each returns plain objects.
+// One function for each thing the app asks the backend to do.
 import { request } from "./client.js";
 
-/** The signed-in account, or null. */
+// ---- Account ----------------------------------------------------------------
+
+/** The logged-in user, or null when nobody is logged in. */
 export async function fetchMe() {
   try {
-    return (await request("/auth/me")).user;
+    const data = await request("/auth/me");
+    return data.user;
   } catch (error) {
     if (error.status === 401) return null;
     throw error;
   }
 }
 
-export const register = async (body) => (await request("/auth/register", { method: "POST", body })).user;
-export const login = async (body) => (await request("/auth/login", { method: "POST", body })).user;
-export const logout = () => request("/auth/logout", { method: "POST" });
-export const updateProfile = async (body) => (await request("/profile", { method: "PATCH", body })).user;
+export async function register(details) {
+  const data = await request("/auth/register", { method: "POST", body: details });
+  return data.user;
+}
 
-const PAGE_SIZE = 200;
-const tradePage = (page) => request(`/trades?limit=${PAGE_SIZE}&page=${page}`);
+export async function login(details) {
+  const data = await request("/auth/login", { method: "POST", body: details });
+  return data.user;
+}
+
+export function logout() {
+  return request("/auth/logout", { method: "POST" });
+}
+
+export async function updateProfile(changes) {
+  const data = await request("/profile", { method: "PATCH", body: changes });
+  return data.user;
+}
+
+// ---- Trades -----------------------------------------------------------------
+
+const PAGE_SIZE = 200; // the most the server sends at once
 
 /** Every trade, oldest logged first. The statistics need the whole journal. */
 export async function fetchAllTrades() {
-  const first = await tradePage(1);
-  const rest = await Promise.all(Array.from({ length: Math.max(0, first.totalPages - 1) }, (_, i) => tradePage(i + 2)));
-  // A trade added elsewhere while paging could appear twice, so key by id.
-  const byId = new Map([first, ...rest].flatMap((p) => p.trades).map((t) => [t.id, t]));
-  return [...byId.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  // A Map keyed by id: if a trade shows up on two pages, it is kept only once.
+  const tradesById = new Map();
+  let page = 1;
+  let totalPages = 1;
+
+  while (page <= totalPages) {
+    const data = await request(`/trades?limit=${PAGE_SIZE}&page=${page}`);
+    for (const trade of data.trades) {
+      tradesById.set(trade.id, trade);
+    }
+    totalPages = data.totalPages;
+    page += 1;
+  }
+
+  const trades = [...tradesById.values()];
+  return trades.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
-export const createTrade = async (body) => (await request("/trades", { method: "POST", body })).trade;
-export const updateTrade = async (id, body) => (await request(`/trades/${id}`, { method: "PATCH", body })).trade;
-export const deleteTrade = (id) => request(`/trades/${id}`, { method: "DELETE" });
+export async function createTrade(trade) {
+  const data = await request("/trades", { method: "POST", body: trade });
+  return data.trade;
+}
 
-export const fetchOptions = async () => (await request("/options")).options;
-export const createOption = async (body) => (await request("/options", { method: "POST", body })).option;
-export const deleteOption = (id) => request(`/options/${id}`, { method: "DELETE" });
+export async function updateTrade(id, changes) {
+  const data = await request(`/trades/${id}`, { method: "PATCH", body: changes });
+  return data.trade;
+}
 
-export const fetchFeatures = () => request("/features");
-export const fetchImages = async (tradeId) => (await request(`/trades/${tradeId}/images`)).images;
-export const uploadImage = (tradeId, file) => {
-  const body = new FormData();
-  body.append("image", file);
-  return request(`/trades/${tradeId}/images`, { method: "POST", body });
-};
-export const deleteImage = (tradeId, imageId) => request(`/trades/${tradeId}/images/${imageId}`, { method: "DELETE" });
+export function deleteTrade(id) {
+  return request(`/trades/${id}`, { method: "DELETE" });
+}
 
-export const sendSupportMessage = (body) => request("/support", { method: "POST", body });
+// ---- The trader's own options ----------------------------------------------
+
+export async function fetchOptions() {
+  const data = await request("/options");
+  return data.options;
+}
+
+export async function createOption(option) {
+  const data = await request("/options", { method: "POST", body: option });
+  return data.option;
+}
+
+export function deleteOption(id) {
+  return request(`/options/${id}`, { method: "DELETE" });
+}
+
+// ---- Photos -----------------------------------------------------------------
+
+export async function fetchImages(tradeId) {
+  const data = await request(`/trades/${tradeId}/images`);
+  return data.images;
+}
+
+export function uploadImage(tradeId, file) {
+  const form = new FormData();
+  form.append("image", file);
+  return request(`/trades/${tradeId}/images`, { method: "POST", body: form });
+}
+
+export function deleteImage(tradeId, imageId) {
+  return request(`/trades/${tradeId}/images/${imageId}`, { method: "DELETE" });
+}
+
+// ---- Support ----------------------------------------------------------------
+
+export function sendSupportMessage(message) {
+  return request("/support", { method: "POST", body: message });
+}

@@ -188,15 +188,13 @@ export default function TradeForm({ tradeId, defaults, onClose }) {
         <textarea id="notes" className={`input min-h-[90px] resize-y ${errors.notes ? "border-loss" : ""}`}
           placeholder="What did you see? What would you repeat?" value={form.notes} onChange={(e) => setField("notes", e.target.value)} />
       </Field>
-      {photos.enabled && (
-        <PhotoField
+      <PhotoField
           saved={photos.images.filter((image) => !removedIds.includes(image.id))}
           added={newPhotos}
           onAdd={(files) => setNewPhotos((current) => [...current, ...files])}
           onRemoveSaved={(id) => setRemovedIds((current) => [...current, id])}
           onRemoveAdded={(file) => setNewPhotos((current) => current.filter((f) => f !== file))}
-        />
-      )}
+      />
     </SidePanel>
   );
 }

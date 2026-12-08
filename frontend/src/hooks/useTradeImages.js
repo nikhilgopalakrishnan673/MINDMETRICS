@@ -1,36 +1,62 @@
 // A trade's photos, and the changes made to them when the trade is saved.
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import * as api from "../api/endpoints.js";
-import { useProfile } from "../context/ProfileContext.jsx";
 
-const NONE = [];
+const NO_IMAGES = [];
 
+/** @param {string} [tradeId] leave out for a trade that isn't saved yet */
 export function useTradeImages(tradeId) {
-  const { profile } = useProfile();
-  const queryClient = useQueryClient();
-  const features = useQuery({ queryKey: ["features", profile?.id], queryFn: api.fetchFeatures, enabled: !!profile, staleTime: Infinity });
-  const enabled = !!features.data?.photos;
-  const images = useQuery({
-    queryKey: ["images", profile?.id, tradeId],
-    queryFn: () => api.fetchImages(tradeId),
-    enabled: enabled && !!tradeId,
-  });
+  const [result, setResult] = useState({ tradeId: null, images: NO_IMAGES, error: null });
 
-  /** Removes and uploads photos. Returns the first error message, or null when everything worked. */
-  const apply = async (id, { add, remove }) => {
-    if (!add.length && !remove.length) return null;
+  useEffect(() => {
+    if (!tradeId) return;
+    let stillOpen = true;
+
+    api
+      .fetchImages(tradeId)
+      .then((images) => {
+        if (stillOpen) setResult({ tradeId, images, error: null });
+      })
+      .catch((error) => {
+        if (stillOpen) setResult({ tradeId, images: NO_IMAGES, error });
+      });
+
+    return () => {
+      stillOpen = false;
+    };
+  }, [tradeId]);
+
+  // Don't show another trade's photos while this one is loading.
+  const isCurrentTrade = result.tradeId === tradeId;
+
+  /**
+   * Removes and uploads photos, one at a time.
+   * Returns the first error message, or null when everything worked.
+   */
+  async function apply(id, { add, remove }) {
     let problem = null;
-    // One at a time: removals first so they free up room under the per-trade limit.
-    for (const action of [...remove.map((imageId) => () => api.deleteImage(id, imageId)), ...add.map((file) => () => api.uploadImage(id, file))]) {
+
+    // Removals go first, so they make room under the per-trade limit.
+    for (const imageId of remove) {
       try {
-        await action();
+        await api.deleteImage(id, imageId);
       } catch (error) {
         problem ??= error.message;
       }
     }
-    await queryClient.invalidateQueries({ queryKey: ["images", profile?.id, id] });
+    for (const file of add) {
+      try {
+        await api.uploadImage(id, file);
+      } catch (error) {
+        problem ??= error.message;
+      }
+    }
     return problem;
-  };
+  }
 
-  return { enabled, images: images.data ?? NONE, error: images.error, apply };
+  return {
+    images: isCurrentTrade ? result.images : NO_IMAGES,
+    error: isCurrentTrade ? result.error : null,
+    apply,
+  };
 }

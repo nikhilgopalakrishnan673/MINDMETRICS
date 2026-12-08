@@ -1,4 +1,7 @@
-// The only code that talks to the server. Cookies carry the session, so no token is ever handled here.
+// The one function that talks to the backend. The login cookie is sent automatically
+// by the browser, so no password or token is handled here.
+
+/** An error from the server, with the HTTP status and any per-field messages. */
 export class ApiError extends Error {
   constructor(message, status = 0, fields) {
     super(message);
@@ -7,45 +10,44 @@ export class ApiError extends Error {
   }
 }
 
+// Called when the server says the login has expired, so the app can show "logged out".
 let sessionEndedHandler = () => {};
-/** Called when the session can't be refreshed, so the app can return to the signed-out state. */
-export const onSessionEnded = (handler) => {
-  sessionEndedHandler = handler;
-};
 
-async function send(path, { method = "GET", body } = {}) {
-  const isForm = body instanceof FormData;
+export function onSessionEnded(handler) {
+  sessionEndedHandler = handler;
+}
+
+/**
+ * Sends a request to the backend and returns the JSON answer.
+ * @param {string} path    for example "/trades"
+ * @param {object} options { method, body }; the body may be an object or FormData (for files)
+ */
+export async function request(path, { method = "GET", body } = {}) {
+  const settings = { method, credentials: "same-origin" };
+
+  if (body instanceof FormData) {
+    settings.body = body; // the browser sets the right headers for files
+  } else if (body) {
+    settings.headers = { "Content-Type": "application/json" };
+    settings.body = JSON.stringify(body);
+  }
+
+  let response;
   try {
-    return await fetch(`/api${path}`, {
-      method,
-      credentials: "same-origin",
-      headers: body && !isForm ? { "Content-Type": "application/json" } : undefined,
-      body: body && !isForm ? JSON.stringify(body) : body,
-    });
+    response = await fetch(`/api${path}`, settings);
   } catch {
     throw new ApiError("Can’t reach the server. Check your connection and try again.");
   }
-}
 
-// A refresh token works only once, so refreshes are shared within a tab and queued across tabs.
-let refreshing = null;
-function refreshSession() {
-  const run = async () => (await send("/auth/refresh", { method: "POST" })).ok;
-  refreshing ??= (navigator.locks ? navigator.locks.request("mm-refresh", run) : run()).finally(() => {
-    refreshing = null;
-  });
-  return refreshing;
-}
-
-const NO_REFRESH = ["/auth/login", "/auth/register", "/auth/refresh", "/auth/logout"];
-
-export async function request(path, options) {
-  let response = await send(path, options);
-  if (response.status === 401 && !NO_REFRESH.includes(path)) {
-    if (await refreshSession()) response = await send(path, options);
-    if (response.status === 401) sessionEndedHandler();
+  // On the /auth routes a 401 just means "wrong password" or "not logged in yet".
+  if (response.status === 401 && !path.startsWith("/auth/")) {
+    sessionEndedHandler();
   }
-  if (response.status === 204) return null;
+
+  // 204 means "done, nothing to send back".
+  if (response.status === 204) {
+    return null;
+  }
 
   const data = await response.json().catch(() => null);
   if (!response.ok || !data) {
