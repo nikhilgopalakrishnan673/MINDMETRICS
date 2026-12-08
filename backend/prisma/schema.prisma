@@ -1,0 +1,151 @@
+// ---------------------------------------------------------------------------
+// The database layout.
+//
+// Each "model" below is one table in PostgreSQL, and each line is one column.
+// After changing this file, run:   npm run db:migrate
+//
+// How to read a line:
+//   email   String   @unique
+//   name    type     extra rules
+// A "?" after the type means the column may be empty.
+// A "[]" after the type means it holds a list.
+//
+// How the tables connect:
+//   User ──< Trade ──< TradeImage
+//   User ──< CustomOption
+//   User ──< SupportMessage
+// ---------------------------------------------------------------------------
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Direction of a trade.
+enum TradeType {
+  BUY
+  SELL
+}
+
+// How a trade ended. RUNNING means it is still open.
+enum TradeResult {
+  PROFIT
+  LOSS
+  BREAKEVEN
+  RUNNING
+}
+
+// Which list a trader's own option belongs to.
+enum OptionKind {
+  entry // entry method
+  pos   // positive confluence
+  neg   // negative confluence
+  risk  // risk level
+}
+
+// One person with an account.
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String   @db.VarChar(60)
+  email        String   @unique // always saved in lower case
+  passwordHash String // bcrypt hash; the real password is never saved
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  trades          Trade[]
+  customOptions   CustomOption[]
+  supportMessages SupportMessage[]
+}
+
+// One entry in a trader's journal.
+model Trade {
+  id     String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid // who logged it
+
+  date        DateTime    @db.Date // the day of the trade, without a time
+  pair        String      @db.VarChar(12) // for example "XAU/USD"
+  type        TradeType
+  entryMethod String      @db.VarChar(60)
+  riskLevel   String      @db.VarChar(20) // for example "1%"
+  result      TradeResult
+  pnl         Decimal     @db.Decimal(12, 2) // profit or loss in dollars
+  rrRatio     Float? // risk to reward ratio
+  maxRr       Float? // best ratio the trade reached
+  notes       String      @default("") @db.VarChar(2000)
+
+  // The confluences and market conditions ticked for this trade.
+  marketConditions    String[]
+  positiveConfluences String[]
+  negativeConfluences String[]
+
+  // Only set on trades brought over from the old browser-only version.
+  // It stops the same trade from being imported twice.
+  sourceId String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Deleting a user also deletes their trades ("Cascade").
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  images TradeImage[]
+
+  @@unique([id, userId]) // needed by the link from TradeImage below
+  @@unique([userId, sourceId])
+  @@index([userId, date, createdAt]) // makes "my trades, newest first" fast
+  @@index([userId, pair])
+}
+
+// A photo attached to a trade. The picture itself is saved in the "data" column.
+model TradeImage {
+  id           String   @id @default(uuid()) @db.Uuid
+  tradeId      String   @db.Uuid
+  userId       String   @db.Uuid
+  data         Bytes // the image file
+  mimeType     String   @db.VarChar(50) // for example "image/png"
+  sizeBytes    Int
+  originalName String?  @db.VarChar(255)
+  createdAt    DateTime @default(now())
+
+  // Linking on both columns means a photo can never be attached to another user's trade.
+  // Deleting a trade also deletes its photos.
+  trade Trade @relation(fields: [tradeId, userId], references: [id, userId], onDelete: Cascade)
+
+  @@index([tradeId])
+  @@index([userId])
+}
+
+// An entry method, confluence or risk level that a trader added themselves.
+model CustomOption {
+  id        String     @id @default(uuid()) @db.Uuid
+  userId    String     @db.Uuid
+  kind      OptionKind
+  value     String     @db.VarChar(60) // as the trader typed it
+  valueKey  String     @db.VarChar(60) // lower case, so "FVG" and "fvg" count as the same
+  createdAt DateTime   @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind, valueKey])
+}
+
+// A message sent from the Support page.
+model SupportMessage {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String?  @db.Uuid // empty when sent while logged out
+  topic          String   @db.VarChar(40)
+  name           String   @db.VarChar(60)
+  email          String   @db.VarChar(254)
+  subject        String   @db.VarChar(150)
+  message        String   @db.VarChar(5000)
+  screenshotName String?  @db.VarChar(255)
+  createdAt      DateTime @default(now())
+
+  // Deleting a user keeps their messages but removes the link ("SetNull").
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+}
