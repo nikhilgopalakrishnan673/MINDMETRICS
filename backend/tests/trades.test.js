@@ -1,3 +1,4 @@
+// Trades, statistics, custom options, support messages and the old-data import.
 import request from "supertest";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { importData } from "../src/services/importData.js";

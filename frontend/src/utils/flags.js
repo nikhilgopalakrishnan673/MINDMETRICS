@@ -1,3 +1,4 @@
+// Chooses the flag (or gold or silver coin) shown beside a trading pair.
 import { CURRENCY_COUNTRY, INDICES, USD_VALUE } from "../rules/constants/pairs.js";
 
 const flagEmoji = (countryCode) =>

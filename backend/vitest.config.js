@@ -1,3 +1,4 @@
+// Settings for `npm test`. The tests run against TEST_DATABASE_URL, never your real data.
 import "dotenv/config";
 import { defineConfig } from "vitest/config";
 

@@ -1,3 +1,4 @@
+// The Privacy Policy text. Keep it true: update it whenever the app handles data differently.
 import LegalDocument, { ContactDetails, List, P, Placeholder, Section } from "../components/legal/Legal.jsx";
 
 export default function PrivacyPage() {
@@ -9,8 +10,7 @@ export default function PrivacyPage() {
           <li><b>Account:</b> your name, email address and password. Only a one-way hash of the password is stored.</li>
           <li>
             <b>Trade records:</b> pair, date, buy or sell, entry method, market conditions, confluences, risk level, RR ratio, maximum RR,
-            result, P&amp;L and your notes, any other trade details you submit, plus an internal ID and the times each record was created and
-            last changed.
+            result, P&amp;L and your notes, plus an internal ID and the times each record was created and last changed.
           </li>
           <li><b>Your own options:</b> any extra entry methods, confluences or risk levels you add.</li>
           <li><b>Photos:</b> any images you attach to a trade, with their file names and sizes. Images are kept exactly as uploaded, including any details embedded in them.</li>
@@ -41,7 +41,7 @@ export default function PrivacyPage() {
         <P>Your data is sent to our server and saved in its database.</P>
         <List>
           <li>Trades and your own options stay until you delete them or your account is deleted.</li>
-          <li>Photos are kept in file storage until you remove them or delete the trade they belong to.</li>
+          <li>Photos are saved in the database until you remove them or delete the trade they belong to.</li>
           <li>Your account stays until it is deleted.</li>
           <li>Support messages are stored in the database. No email is sent automatically.</li>
         </List>
@@ -51,11 +51,10 @@ export default function PrivacyPage() {
       </Section>
 
       <Section number={4} title="Cookies">
-        <P>The Service sets two cookies, both needed to keep you logged in. Scripts on the page cannot read them:</P>
-        <List>
-          <li><b>“mm_access”</b>: proves who you are; it expires after a few minutes.</li>
-          <li><b>“mm_refresh”</b>: renews the first one so you stay logged in; logging out cancels it.</li>
-        </List>
+        <P>
+          The Service sets one cookie, <b>“mm_session”</b>, which is needed to keep you logged in. Scripts on the page cannot read it. It
+          expires after <Placeholder>7 days, or the number set on your server</Placeholder>, and logging out removes it from your browser.
+        </P>
         <P>
           If you used an earlier version of the Service, that version’s data may still be in your browser’s local storage. It is not sent
           anywhere unless you import it, and clearing this site’s data removes it.
@@ -68,8 +67,8 @@ export default function PrivacyPage() {
           served with the Service itself.
         </P>
         <P>
-          Your data is processed by the providers that host the application, its database and its photo storage (
-          <Placeholder>hosting, database and storage provider names</Placeholder>). Like any website, they may receive technical details such as your IP
+          Your data is processed by the providers that host the application and its database (
+          <Placeholder>hosting and database provider names</Placeholder>). Like any website, they may receive technical details such as your IP
           address. The server uses IP addresses briefly to limit repeated log-in and support requests.
         </P>
         <P>If an email service or other third party is added later, this policy must be updated first.</P>
@@ -77,7 +76,7 @@ export default function PrivacyPage() {
 
       <Section number={6} title="Data security and sharing">
         <P>
-          Passwords are hashed, log-in cookies are hidden from page scripts, and each account can only reach its own records. Photos are in private storage and open through links that expire after an hour; anyone you give such a link to can view that photo until it does. No system is
+          Passwords are hashed, log-in cookies are hidden from page scripts, and each account can only reach its own records. Photos can only be opened while logged in to the account that added them. No system is
           perfectly secure, and the people who run the Service can access stored records.
         </P>
         <P>We do not sell your data or share it with anyone except the providers described above, or where the law requires it.</P>

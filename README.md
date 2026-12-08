@@ -1,186 +1,195 @@
 # MIND METRICS: trading journal
 
-A trading journal with Home, Dashboard, Daily stats, Trade log, Support and account pages.
-
-- **Client:** React 19, Vite 8, Tailwind CSS 4, React Router, TanStack Query, React Hook Form + Zod
-- **Server:** Node.js, Express 5, Prisma 6, PostgreSQL
-- **Plain JavaScript** (ES modules) throughout
+Log your trades with their confluences and chart photos, and see your P&L, win rate, profit factor and calendar.
 
 The journal starts **empty**. Every number on screen is worked out from trades you log yourself.
-There is no demo data or sample trade anywhere in the code.
 
-## Set up
+| Folder | What it is | Main tools |
+|---|---|---|
+| `backend/` | The server and database | Node.js, Express 5, Prisma 6, PostgreSQL, bcrypt |
+| `frontend/` | What you see in the browser | React 19, React-Bootstrap, React Router, Vite |
 
-You need Node.js 20.19 or newer, and PostgreSQL (through Docker, or installed locally).
+Everything is plain JavaScript.
 
-```bash
+## Set up (once)
+
+You need [Node.js](https://nodejs.org) 20.19 or newer and [PostgreSQL](https://www.postgresql.org/download/windows/) 17.
+
+**1. Backend**
+
+```powershell
+cd backend
 npm install
-docker compose up -d                  # local PostgreSQL on port 5432 (skip if you have your own)
-cp server/.env.example server/.env    # then set JWT_SECRET (the file shows how to make one)
-npm run db:generate                   # build the Prisma client
-npm run db:deploy                     # create the tables
-npm run dev                           # API on :4000, app on http://localhost:5173
+copy .env.example .env     # then open .env and fill it in (see below)
+npm run db:generate        # builds the database code from prisma/schema.prisma
+npm run db:deploy          # creates the database and its tables
 ```
 
-Open the app and choose **Create an account**. Without Docker, point `DATABASE_URL` and
-`TEST_DATABASE_URL` in `server/.env` at your own PostgreSQL.
+In `backend/.env`, set at least:
 
-| Command (from the root) | What it does |
-|---|---|
-| `npm run dev` | Runs server and client together, both reloading on change |
-| `npm run build` | Builds the client into `client/dist/` |
-| `npm run preview` | Serves that build on :4173 (the API must be running) |
-| `npm start` | Runs the API |
-| `npm test` | Runs the auth, trade and photo tests |
-| `npm run db:migrate` | Creates and applies a migration after you change the schema |
-| `npm run db:deploy` | Applies existing migrations |
-| `npm run db:seed` | Creates one account from `SEED_EMAIL`, `SEED_PASSWORD`, `SEED_NAME` (no trades) |
+- `DATABASE_URL` and `TEST_DATABASE_URL`: put your PostgreSQL password where it says `YOURPASSWORD`.
+- `JWT_SECRET`: a long random text. The file shows a command that makes one.
 
-## Tests
+**2. Frontend**
 
-`npm test` uses `TEST_DATABASE_URL`, creating the database if needed. **It deletes everything in that database**,
-and refuses to run if it is the same as `DATABASE_URL`. Photo tests use an in-memory stand-in for storage.
+```powershell
+cd frontend
+npm install
+```
 
-## Photos (optional)
+## Run
 
-Each trade can hold up to 6 JPG, PNG, WebP or GIF images of 5 MB each. Without storage settings the
-photo field is hidden and everything else works.
+Use two terminals.
 
-1. Create a **private** bucket in Cloudflare R2 or Supabase Storage, plus an S3 access key for it.
-2. Fill in the `S3_*` values in `server/.env` (examples for both are in the file) and restart the server.
+```powershell
+cd backend
+npm run dev                # the API, on http://localhost:4000
+```
 
-The database holds only each file's key. The type is checked from the file's contents. Viewing uses signed
-links that expire after an hour. Files are deleted when their photo or trade is deleted; if the storage
-service fails at that moment, the server logs the key it couldn't remove. Deleting a user directly in the
-database does not remove their files.
+```powershell
+cd frontend
+npm run dev                # the app; open the address it prints (usually http://localhost:5173)
+```
 
-## Bring over data from the browser-only version
+Choose **Create an account** on the first visit.
 
-1. In the browser where you used the old version, open the app **at the same address as before**
-   (browser storage belongs to the address), press F12, and paste into the Console:
+## Commands
 
-   ```js
-   const keys = ["tj-trades-v1", "tj-custom", "tj-profile"];
-   const data = Object.fromEntries(keys.map((k) => [k, JSON.parse(localStorage.getItem(k))]));
-   const a = document.createElement("a");
-   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
-   a.download = "journal-export.json";
-   a.click();
-   ```
+| In | Command | What it does |
+|---|---|---|
+| backend | `npm run dev` | Runs the server and restarts it when you change a file |
+| backend | `npm start` | Runs the server |
+| backend | `npm test` | Runs the tests |
+| backend | `npm run db:migrate` | After changing `schema.prisma`: updates the tables |
+| backend | `npm run db:deploy` | Applies existing table changes (new computer, or a server) |
+| backend | `npm run db:seed` | Creates one account from the `SEED_...` settings (no trades) |
+| frontend | `npm run dev` | Runs the app while you work on it |
+| frontend | `npm run build` | Builds the app into `frontend/dist/` |
 
-2. Register your account in the new app, then run:
+`npm test` uses `TEST_DATABASE_URL` and **deletes everything in that database**. It refuses to run if it is the
+same as `DATABASE_URL`.
 
-   ```bash
-   npm run import -w server -- path/to/journal-export.json --email you@example.com
-   ```
-
-Trades and custom options are imported; running it again adds nothing twice. Records the old app would
-have skipped are reported and skipped, and over-long text is shortened with a warning.
-
-## Layout
+## Folders
 
 ```
-client/src/
-  pages/        One component per page
-  components/   layout, dashboard, charts, trades, common, legal, routing
-  context/      Account, trades (+ statistics), side panel, toasts
-  api/          The only code that talks to the server
-  forms/        Zod schemas
-  hooks/  utils/  styles/  assets/
-server/
-  src/routes/       auth, trades, images, stats, options, profile, support
-  src/services/     trade rules and storage, localStorage import
-  src/middleware/   auth, origin check, rate limits, error handler
-  prisma/           schema, migrations, seed
+backend/
+  prisma/          schema.prisma (the tables), migrations, seed
+  src/
+    index.js       starts the server
+    app.js         puts the server together
+    routes/        one file per group of addresses: auth, trades, images, options, stats, profile, support
+    services/      the longer database work: trades, old-data import
+    middleware/    login check, security, error handling
+    lib/           small helpers: session cookie, passwords, image type, dates
+    rules/         trading rules (same as the frontend copy)
+  postman/         requests for testing the API
   scripts/  tests/
-shared/src/     Statistics, trade validation, dates, constants: used by client AND server
-docs/PLAN.md    Decisions behind the rebuild
+frontend/
+  src/
+    pages/         one file per page
+    components/    the pieces pages are made of
+    context/       data shared across pages: login, trades, side panel, messages
+    hooks/         custom options, trade photos, Esc key
+    api/           the only code that talks to the backend
+    rules/         trading rules (same as the backend copy)
+    styles/        main.css: colours and the few styles Bootstrap lacks
 ```
+
+**Following one action** (saving a trade): `components/trades/TradeForm.jsx` → `context/TradesContext.jsx` →
+`api/endpoints.js` → `backend/src/routes/trades.js` → `backend/src/services/trades.js` → the database.
+
+## The database
+
+`backend/prisma/schema.prisma` describes five tables and explains how to read it.
+
+| Table | Holds |
+|---|---|
+| `User` | Name, email, password hash |
+| `Trade` | One journal entry, including its confluences |
+| `TradeImage` | A photo attached to a trade (the file itself is stored here) |
+| `CustomOption` | Entry methods, confluences and risk levels a trader added |
+| `SupportMessage` | Messages from the Support page |
+
+To look at the data in your browser, run `npx prisma studio` inside `backend`.
+
+## Test the API with Postman
+
+1. Start the backend.
+2. In Postman choose **Import** and pick the two `.json` files in `backend/postman/`.
+3. Select the **MIND METRICS local** environment (top right).
+4. Send the requests from top to bottom. "Log in" saves the cookie, and later requests use it.
+
+For **Upload photo** you may need to pick the file yourself in the Body tab (`sample-chart.png` is in that folder).
 
 ## API
 
-All paths start with `/api`. Errors look like `{ "error": { "message", "fields"? } }`.
+All addresses start with `/api`. Errors look like `{ "error": { "message", "fields"? } }`.
 
-| Endpoint | Notes |
+| Address | Notes |
 |---|---|
-| `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`; `GET /auth/me` | Sets or clears the session cookies |
-| `GET /trades` | Query: `pair`, `type`, `result`, `from`, `to`, `page`, `limit` (max 200). Newest first |
-| `POST /trades`; `GET`, `PATCH`, `DELETE /trades/:id` | |
-| `GET`, `POST /trades/:id/images`; `DELETE /trades/:id/images/:imageId` | Upload as multipart field `image` |
-| `GET /stats/summary`, `/stats/daily` | Query: `pair`, `from`, `to` |
-| `GET`, `POST /options`; `DELETE /options/:id` | Custom entry methods, confluences, risk levels |
+| `POST /auth/register`, `/auth/login`, `/auth/logout`; `GET /auth/me` | Sets or removes the login cookie |
 | `GET`, `PATCH /profile` | Changing the email needs `currentPassword` |
-| `POST /support` | Works signed out |
-| `GET /features`, `/health` | |
+| `GET /trades` | Filters: `pair`, `type`, `result`, `from`, `to`, `page`, `limit` (max 200). Newest first |
+| `POST /trades`; `GET`, `PATCH`, `DELETE /trades/:id` | |
+| `GET`, `POST /trades/:id/images` | Upload as a form field called `image` |
+| `GET`, `DELETE /trades/:id/images/:imageId` | The picture itself, or remove it |
+| `GET`, `POST /options`; `DELETE /options/:id` | `kind` is `entry`, `pos`, `neg` or `risk` |
+| `GET /stats/summary`, `/stats/daily` | Filters: `pair`, `from`, `to` |
+| `POST /support` | Works logged out |
+| `GET /health` | |
 
-Trades also accept optional `time`, `entryPrice`, `exitPrice`, `size`, `stopLoss`, `takeProfit`,
-`rMultiple`, `session`, `strategy`, `emotions` and `tags`. The app has no form fields for these yet.
+## Rules
+
+**Calculations**
+- **Running** trades are open positions. They are listed under Open positions and left out of closed-trade figures.
+- **Net P&L** is the sum of closed trades, added in cents to avoid rounding drift.
+- **Profit factor** is total won ÷ total lost. It shows "—" until there is a loss.
+- **Win % by trades** is wins ÷ closed trades (breakeven counts as not won). **By days** is green days ÷ trading days.
+- **Home** shows the current month; "this week" starts on Monday. **Dashboard** and **Daily stats** cover all time.
+
+**Trade checks** (the form and the server run the same ones)
+- The pair must be from the list. The date is required and can't be in the future.
+- P&L is required except for running trades. Profit is above 0, loss below 0, breakeven is saved as 0.
+- RR ratio and Max RR are optional numbers above 0 and up to 100. A custom risk level is up to 100%.
+- Notes up to 2,000 characters; option names up to 60; up to 6 photos of 5 MB (JPG, PNG, WebP, GIF).
+- The same trade can't be saved twice.
 
 ## Security
 
 - Passwords are hashed with bcrypt (12 rounds).
-- A 15-minute access token and a rotating refresh token live in `httpOnly`, `SameSite=Lax` cookies
-  (`Secure` in production). Only hashes of refresh tokens are stored; reusing an old one ends that login.
-- Every query is filtered by the signed-in user. Writes from other origins are refused.
-- Login, registration, refresh and support are rate limited. Limits are held in memory, per server process.
-- `helmet` headers, CORS limited to `CLIENT_ORIGIN`, request validation with Zod.
+- Login is a signed token in an `httpOnly`, `SameSite=Lax` cookie (`Secure` in production), lasting `JWT_DAYS` days.
+  Logging out removes it from the browser, but a copied token would work until it expires.
+- Every database query is limited to the logged-in user. Changes sent from other websites are refused.
+- Login, registration and support are rate limited. Photo types are checked from the file's contents.
 
-## Deploying
+## Bring over data from the old browser-only version
 
-The client and API must share one address. The simplest way is to let the API serve the built client:
+1. In the browser you used the old version in, open the app **at the same address as before**, press F12 and paste
+   the snippet from the top of `backend/scripts/import-localstorage.js` into the Console. It downloads a file.
+2. Create your account in this app, then run inside `backend`:
 
-```bash
-npm install && npm run db:generate && npm run build && npm run db:deploy
-NODE_ENV=production npm start
+   ```powershell
+   npm run import -- path\to\journal-export.json --email you@example.com
+   ```
+
+Running it twice adds nothing twice.
+
+## Putting it online
+
+The backend can serve the built frontend, so both use one address:
+
+```powershell
+cd frontend; npm install; npm run build
+cd ..\backend; npm install; npm run db:generate; npm run db:deploy
+$env:NODE_ENV="production"; npm start
 ```
 
-Set `JWT_SECRET`, `DATABASE_URL`, `CLIENT_ORIGIN` (your public address) and `TRUST_PROXY` (usually `1`),
-and serve over HTTPS. Hosting the client on a different site from the API would need CSRF tokens and
-different cookie settings first.
+Set `DATABASE_URL`, `JWT_SECRET`, `CLIENT_ORIGIN` (your public address) and `TRUST_PROXY` (usually `1`), and use HTTPS.
 
-Before launch: fill the highlighted `[placeholders]` on the Terms and Privacy pages and have them legally
-reviewed, and replace the placeholder `SUPPORT_EMAIL` in `client/src/config.js`.
-
-## Calculations
-
-- **Running** trades are open positions. They're listed under Open positions and left out of every closed-trade figure.
-- **Net P&L** is the sum of closed trades. Amounts are summed in cents to avoid rounding drift.
-- **Profit factor** is total won ÷ total lost. It shows "—" until there is at least one loss.
-- **Win % by trades** is wins ÷ closed trades. Breakeven trades count as not won.
-- **Win % by days** is green days ÷ days with at least one closed trade.
-- **Home** shows the current calendar month. "This week" starts on Monday. **Dashboard** and **Daily stats** cover all time.
-
-## Trade validation
-
-The form and the server run the same rules (`shared/src/utils/trade.js`).
-
-- Pair must be one from the list; trade date is required and can't be in the future (the server allows for time zones).
-- P&L is required except for running trades. Profit must be above 0, loss below 0, breakeven is saved as 0. Two decimals at most.
-- RR ratio and Max RR are optional, but must be numbers above 0 and up to 100.
-- Custom risk levels must be a number above 0 and up to 100 (saved as "0.5%").
-- Notes are limited to 2,000 characters; custom option names to 60.
-- An identical trade (same date, pair, type, entry, result, P&L, RR and notes) can't be saved twice.
+Before launch: fill in the highlighted `[placeholders]` on the Terms and Privacy pages, have them legally reviewed,
+and replace `SUPPORT_EMAIL` in `frontend/src/config.js`.
 
 ## Not included
 
-- Password reset and in-app account deletion.
-- Email. Support messages are saved in the `SupportMessage` table; nobody is notified, and the support
-  screenshot sends only its file name.
-- The quote of the day comes from a short built-in list.
-
-## Styling
-
-Tailwind CSS v4 through the official Vite plugin; theme tokens live in `client/src/styles/main.css`
-(there's no `tailwind.config.js`). Light palette: `#F8FAFC` page, `#FFFFFF` cards, `#1E293B` text,
-`#3B82F6` accent, `#E2E8F0` borders, profit `#047857`, loss `#DC2626`.
-Always write Tailwind class names in full (`"pill-profit"`), never build them from pieces.
-
-| Width | Layout |
-|---|---|
-| under 640px | Menu button, one column, trade cards, full-screen trade panel |
-| 640px+ (`sm`) | Wider padding, two-column form rows |
-| 768px+ (`md`) | Links in the header, 13-column trade table with the Pairs column pinned |
-| 1024px+ (`lg`) | Two-column pages |
-| 1536px+ (`2xl`) | Content widens |
-
-Fonts are self-hosted: Rubik from `@fontsource-variable/rubik`, and a flags-only subset of Noto Color Emoji (SIL Open Font License).
+- Password reset and deleting your account from inside the app.
+- Email. Support messages are only saved in the database.

@@ -1,3 +1,4 @@
+// The starting point of the frontend: loads the styles and draws <App /> on the page.
 import "@fontsource-variable/rubik/wght.css";
 import "@fontsource-variable/rubik/wght-italic.css";
 import "bootstrap/dist/css/bootstrap.min.css";

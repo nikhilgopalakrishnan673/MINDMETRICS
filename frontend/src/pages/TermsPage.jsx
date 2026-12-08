@@ -1,3 +1,4 @@
+// The Terms & Conditions text. The [placeholders] still need your real details.
 import { Link } from "react-router";
 import LegalDocument, { ContactDetails, List, P, Placeholder, Section } from "../components/legal/Legal.jsx";
 
