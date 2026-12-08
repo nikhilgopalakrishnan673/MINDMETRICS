@@ -20,14 +20,14 @@ const add = async (overrides, agent = me) => {
 
 describe("create, read, update, delete", () => {
   it("round-trips a trade", async () => {
-    const created = await add({ rrRatio: "2.5", positiveConfluences: ["Inducement"], session: "LONDON", tags: ["a"] });
-    expect(created).toMatchObject({ date: "2026-01-15", pnl: 240.5, rrRatio: 2.5, maxRr: null, session: "LONDON", tags: ["a"] });
+    const created = await add({ rrRatio: "2.5", positiveConfluences: ["Inducement"] });
+    expect(created).toMatchObject({ date: "2026-01-15", pnl: 240.5, rrRatio: 2.5, maxRr: null, positiveConfluences: ["Inducement"] });
     expect(created.userId).toBeUndefined();
 
     expect((await me.get(`/api/trades/${created.id}`)).body.trade).toEqual(created);
 
     const updated = await me.patch(`/api/trades/${created.id}`).send({ result: "LOSS", pnl: -80 });
-    expect(updated.body.trade).toMatchObject({ result: "LOSS", pnl: -80, rrRatio: 2.5, session: "LONDON" });
+    expect(updated.body.trade).toMatchObject({ result: "LOSS", pnl: -80, rrRatio: 2.5 });
 
     expect((await me.delete(`/api/trades/${created.id}`)).status).toBe(204);
     expect((await me.get(`/api/trades/${created.id}`)).status).toBe(404);

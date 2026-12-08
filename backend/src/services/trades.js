@@ -1,115 +1,178 @@
-// Trade validation and storage. The rules are the shared ones the form uses (rules/utils/trade.js),
-// applied again here because browser checks can be bypassed. Every query is filtered by userId.
-import { MAX_NOTES_LENGTH, validateTradeForm } from "../rules/utils/trade.js";
-import { MAX_OPTION_LENGTH, MAX_RISK_LENGTH } from "../rules/utils/validation.js";
+// Reading and writing trades.
+//
+// Two rules to keep in mind when changing this file:
+//   1. Every database query includes `userId`, so nobody can reach another person's trades.
+//   2. The checks in rules/utils/trade.js run here again, even though the form already ran them,
+//      because anyone can send requests without using the form (for example with Postman).
 import { z } from "zod";
 import { prisma } from "../db.js";
+import { dateRange, toDatabaseDate, toDateText } from "../lib/dates.js";
 import { HttpError, notFound } from "../lib/errors.js";
+import { MAX_NOTES_LENGTH, validateTradeForm } from "../rules/utils/trade.js";
+import { MAX_OPTION_LENGTH, MAX_RISK_LENGTH } from "../rules/utils/validation.js";
 
-const text = (max) => z.string().max(max, `Keep this under ${max} characters.`);
-const list = (max = MAX_OPTION_LENGTH, count = 50) => z.array(text(max)).max(count);
-const numberish = z.union([z.number(), z.string().max(30), z.null()]);
-const optionalNumber = (limit) => z.number().positive().lt(limit).nullable();
+// ---------------------------------------------------------------------------
+// What a request may contain
+// ---------------------------------------------------------------------------
 
-const FIELDS = {
-  pair: text(12),
-  date: text(10),
-  type: text(10),
-  entryMethod: text(MAX_OPTION_LENGTH),
-  marketConditions: list(),
-  positiveConfluences: list(),
-  negativeConfluences: list(),
-  riskLevel: text(MAX_RISK_LENGTH),
-  rrRatio: numberish,
-  maxRr: numberish,
-  result: text(10),
-  pnl: numberish,
-  notes: text(MAX_NOTES_LENGTH * 2), // the shared rule reports the real limit after trimming
+/** Text up to `max` characters. */
+function textField(max) {
+  return z.string().max(max, `Keep this under ${max} characters.`);
+}
 
-  // Optional details with no form fields yet.
-  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a time like 14:30.").nullable(),
-  entryPrice: optionalNumber(1e12),
-  exitPrice: optionalNumber(1e12),
-  size: optionalNumber(1e14),
-  stopLoss: optionalNumber(1e12),
-  takeProfit: optionalNumber(1e12),
-  rMultiple: z.number().min(-1000).max(1000).nullable(),
-  session: z.enum(["SYDNEY", "TOKYO", "LONDON", "NEW_YORK"]).nullable(),
-  strategy: text(MAX_OPTION_LENGTH).nullable(),
-  emotions: list(40, 20),
-  tags: list(40, 20),
-};
-const EXTRA_FIELDS = ["time", "entryPrice", "exitPrice", "size", "stopLoss", "takeProfit", "rMultiple", "session", "strategy", "emotions", "tags"];
+const listField = z.array(textField(MAX_OPTION_LENGTH)).max(50);
 
-/** Any subset of the fields; unknown keys (id, userId, …) are dropped. */
-export const tradeBody = z.object(FIELDS).partial();
+// Numbers may arrive as 2.5 or as the text "2.5" typed into a form.
+const numberField = z.union([z.number(), z.string().max(30), z.null()]);
 
-const CREATE_DEFAULTS = { marketConditions: [], positiveConfluences: [], negativeConfluences: [], notes: "" };
+// Any of these fields may be sent. Anything else (such as "id" or "userId") is ignored.
+export const tradeBody = z
+  .object({
+    pair: textField(12),
+    date: textField(10),
+    type: textField(10),
+    entryMethod: textField(MAX_OPTION_LENGTH),
+    marketConditions: listField,
+    positiveConfluences: listField,
+    negativeConfluences: listField,
+    riskLevel: textField(MAX_RISK_LENGTH),
+    rrRatio: numberField,
+    maxRr: numberField,
+    result: textField(10),
+    pnl: numberField,
+    // Twice the limit here: the real limit is checked after spaces are trimmed.
+    notes: textField(MAX_NOTES_LENGTH * 2),
+  })
+  .partial();
 
-const DECIMALS = ["pnl", "entryPrice", "exitPrice", "size", "stopLoss", "takeProfit"];
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
 
-/** Database row → the plain trade object the client works with. */
+/** Turns a database row into the trade object sent to the frontend. */
 export function toTrade(row) {
-  const { userId, sourceId, ...trade } = row;
-  for (const key of DECIMALS) if (trade[key] != null) trade[key] = Number(trade[key]);
+  const { userId, sourceId, ...trade } = row; // these two stay on the server
+
   return {
     ...trade,
-    date: row.date.toISOString().slice(0, 10),
+    date: toDateText(row.date),
+    pnl: Number(row.pnl), // the database stores money as an exact "Decimal"
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
 }
 
-export const toDbDate = (iso) => new Date(`${iso}T00:00:00Z`);
+/** The latest date accepted: a trader's "today" can be up to 14 hours ahead of the server. */
+function latestDateAnywhere() {
+  const fourteenHours = 14 * 60 * 60 * 1000;
+  return toDateText(new Date(Date.now() + fourteenHours));
+}
 
-// The trader's "today" can be up to 14 hours ahead of the server's clock.
-const latestDateAnywhere = () => new Date(Date.now() + 14 * 3600e3).toISOString().slice(0, 10);
-
-/** Validates a complete trade and returns the columns to store. Throws 400 or 409. */
-async function check(userId, input, editingId = null) {
+/**
+ * Checks a complete trade and returns the values to save.
+ * Throws a 400 error for a wrong value, or 409 when the same trade already exists.
+ * `editingId` is the trade being changed, so it isn't counted as its own duplicate.
+ */
+async function checkTrade(userId, input, editingId = null) {
+  // The shared rules expect form values, where an empty box is "".
   const form = {
     ...input,
     rrRatio: input.rrRatio ?? "",
     maxRr: input.maxRr ?? "",
     pnl: input.pnl ?? "",
   };
-  for (const key of ["marketConditions", "positiveConfluences", "negativeConfluences"]) form[key] ??= [];
-
   const options = { editingId, maxDate: latestDateAnywhere() };
-  const first = validateTradeForm(form, options);
-  if (!first.values) throw new HttpError(400, Object.values(first.errors)[0], first.errors);
 
-  // Only trades that could be identical need loading for the duplicate check.
-  const { date, pair, type, result } = first.values;
-  const similar = await prisma.trade.findMany({ where: { userId, date: toDbDate(date), pair, type, result } });
-  const { errors, values } = validateTradeForm(form, { ...options, existingTrades: similar.map(toTrade) });
-  if (!values) throw new HttpError(409, errors.form, errors);
+  // First check: are the values themselves valid?
+  const firstCheck = validateTradeForm(form, options);
+  if (!firstCheck.values) {
+    const message = Object.values(firstCheck.errors)[0];
+    throw new HttpError(400, message, firstCheck.errors);
+  }
 
-  for (const key of EXTRA_FIELDS) if (input[key] !== undefined) values[key] = input[key];
-  return { ...values, date: toDbDate(values.date) };
+  // Second check: is it a duplicate? Only trades that could be identical are loaded.
+  const { date, pair, type, result } = firstCheck.values;
+  const similarRows = await prisma.trade.findMany({
+    where: { userId, date: toDatabaseDate(date), pair, type, result },
+  });
+  const { errors, values } = validateTradeForm(form, {
+    ...options,
+    existingTrades: similarRows.map(toTrade),
+  });
+  if (!values) {
+    throw new HttpError(409, errors.form, errors);
+  }
+
+  return { ...values, date: toDatabaseDate(values.date) };
 }
 
+// ---------------------------------------------------------------------------
+// The actions used by routes/trades.js
+// ---------------------------------------------------------------------------
+
+/** One page of the user's trades, newest first. */
+export async function listTrades(userId, { page, limit, pair, type, result, from, to }) {
+  // Filters that weren't sent are `undefined`, and Prisma ignores those.
+  const where = { userId, pair, type, result, date: dateRange(from, to) };
+
+  const rows = await prisma.trade.findMany({
+    where,
+    orderBy: [{ date: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+    skip: (page - 1) * limit, // how many to jump over
+    take: limit, // how many to return
+  });
+  const total = await prisma.trade.count({ where });
+
+  return {
+    trades: rows.map(toTrade),
+    page,
+    limit,
+    total,
+    totalPages: Math.ceil(total / limit),
+  };
+}
+
+/** One trade, or a 404 error when it doesn't exist or belongs to someone else. */
 export async function getTrade(userId, id) {
-  const row = z.uuid().safeParse(id).success ? await prisma.trade.findFirst({ where: { id, userId } }) : null;
-  if (!row) throw notFound("That trade");
+  let row = null;
+
+  // The database would fail on an id that isn't a UUID, so check that first.
+  if (z.uuid().safeParse(id).success) {
+    row = await prisma.trade.findFirst({ where: { id, userId } });
+  }
+
+  if (!row) {
+    throw notFound("That trade");
+  }
   return toTrade(row);
 }
 
-export async function createTrade(userId, body) {
-  const data = await check(userId, { ...CREATE_DEFAULTS, ...body });
-  return toTrade(await prisma.trade.create({ data: { ...data, userId } }));
+export async function createTrade(userId, input) {
+  const defaults = {
+    marketConditions: [],
+    positiveConfluences: [],
+    negativeConfluences: [],
+    notes: "",
+  };
+  const values = await checkTrade(userId, { ...defaults, ...input });
+
+  const row = await prisma.trade.create({ data: { ...values, userId } });
+  return toTrade(row);
 }
 
-export async function updateTrade(userId, id, body) {
+export async function updateTrade(userId, id, changes) {
   const existing = await getTrade(userId, id);
-  const data = await check(userId, { ...existing, ...body }, id);
-  return toTrade(await prisma.trade.update({ where: { id, userId }, data }));
+
+  // Check the trade as it will look after the change.
+  const values = await checkTrade(userId, { ...existing, ...changes }, id);
+
+  const row = await prisma.trade.update({ where: { id, userId }, data: values });
+  return toTrade(row);
 }
 
-/** Deletes the trade and returns the storage keys of its photos, for the caller to remove. */
 export async function deleteTrade(userId, id) {
-  await getTrade(userId, id);
-  const images = await prisma.tradeImage.findMany({ where: { tradeId: id, userId }, select: { key: true } });
+  await getTrade(userId, id); // gives the friendly 404
+
+  // The database deletes the trade's photos too (onDelete: Cascade in the schema).
   await prisma.trade.delete({ where: { id, userId } });
-  return images.map((image) => image.key);
 }

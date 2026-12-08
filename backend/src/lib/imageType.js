@@ -1,12 +1,30 @@
-// Identifies an image from its first bytes. The file name and the browser's declared type can't be trusted.
-// SVG is deliberately not accepted because it can carry scripts.
-const startsWith = (buffer, bytes, offset = 0) => bytes.every((byte, i) => buffer[offset + i] === byte);
-const ascii = (text) => [...text].map((c) => c.charCodeAt(0));
+// Works out what kind of image a file really is by looking at its first bytes.
+// The file name and the type sent by the browser can be faked, so they are not trusted.
+// SVG is not accepted on purpose, because an SVG file can contain scripts.
 
-export function detectImage(buffer) {
-  if (startsWith(buffer, [0xff, 0xd8, 0xff])) return { mimeType: "image/jpeg", extension: "jpg" };
-  if (startsWith(buffer, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return { mimeType: "image/png", extension: "png" };
-  if (startsWith(buffer, ascii("GIF87a")) || startsWith(buffer, ascii("GIF89a"))) return { mimeType: "image/gif", extension: "gif" };
-  if (startsWith(buffer, ascii("RIFF")) && startsWith(buffer, ascii("WEBP"), 8)) return { mimeType: "image/webp", extension: "webp" };
+/** True when the buffer has exactly these bytes, starting at `offset`. */
+function hasBytes(buffer, bytes, offset = 0) {
+  return bytes.every((byte, index) => buffer[offset + index] === byte);
+}
+
+/** The byte values of a piece of text. */
+function textBytes(text) {
+  return [...text].map((character) => character.charCodeAt(0));
+}
+
+/** Returns the image's mime type, or null when it isn't a JPG, PNG, GIF or WebP. */
+export function detectImageType(buffer) {
+  const isJpeg = hasBytes(buffer, [0xff, 0xd8, 0xff]);
+  if (isJpeg) return "image/jpeg";
+
+  const isPng = hasBytes(buffer, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  if (isPng) return "image/png";
+
+  const isGif = hasBytes(buffer, textBytes("GIF87a")) || hasBytes(buffer, textBytes("GIF89a"));
+  if (isGif) return "image/gif";
+
+  const isWebp = hasBytes(buffer, textBytes("RIFF")) && hasBytes(buffer, textBytes("WEBP"), 8);
+  if (isWebp) return "image/webp";
+
   return null;
 }

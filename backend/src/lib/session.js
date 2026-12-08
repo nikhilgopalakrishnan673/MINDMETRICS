@@ -1,71 +1,53 @@
-// Login sessions: a short-lived access JWT plus a rotating refresh token, both in httpOnly cookies.
-// Only a hash of each refresh token is stored. Using an old one again revokes the whole login ("family").
-import crypto from "node:crypto";
+// How the app remembers who is logged in.
+//
+// After login the server creates a JWT (a signed note saying "this is user 123")
+// and stores it in a cookie. The browser sends the cookie with every request.
+//   - httpOnly: scripts on the page cannot read the cookie
+//   - sameSite: other websites cannot make the browser use it for changes
+//   - secure:   in production it is only sent over HTTPS
+// The cookie expires after JWT_DAYS days. Logging out removes it from the browser.
 import jwt from "jsonwebtoken";
-import { prisma } from "../db.js";
-import { HttpError } from "./errors.js";
 
-export const ACCESS_COOKIE = "mm_access";
-export const REFRESH_COOKIE = "mm_refresh";
-const REFRESH_PATH = "/api/auth";
-const DAY = 864e5;
+export const SESSION_COOKIE = "mm_session";
 
-const hash = (token) => crypto.createHash("sha256").update(token).digest("hex");
+const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 
-const cookieOptions = (config, path) => ({ httpOnly: true, secure: config.isProduction, sameSite: "lax", path });
-
-export function clearSessionCookies(res, config) {
-  res.clearCookie(ACCESS_COOKIE, cookieOptions(config, "/"));
-  res.clearCookie(REFRESH_COOKIE, cookieOptions(config, REFRESH_PATH));
+function cookieSettings(config) {
+  return {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: config.isProduction,
+    path: "/",
+  };
 }
 
-/** Creates a refresh token row and sets both cookies. */
-export async function startSession(res, config, userId, familyId = crypto.randomUUID()) {
-  const refreshToken = crypto.randomBytes(48).toString("base64url");
-  const refreshMs = config.refreshTokenDays * DAY;
-  await prisma.refreshToken.create({
-    data: { userId, familyId, tokenHash: hash(refreshToken), expiresAt: new Date(Date.now() + refreshMs) },
-  });
-  const accessToken = jwt.sign({}, config.jwtSecret, {
+/** Logs a user in by setting the session cookie on the response. */
+export function startSession(res, config, userId) {
+  const token = jwt.sign({}, config.jwtSecret, {
     algorithm: "HS256",
     subject: userId,
-    expiresIn: config.accessTokenMinutes * 60,
+    expiresIn: `${config.jwtDays}d`,
   });
-  res.cookie(ACCESS_COOKIE, accessToken, { ...cookieOptions(config, "/"), maxAge: config.accessTokenMinutes * 60_000 });
-  res.cookie(REFRESH_COOKIE, refreshToken, { ...cookieOptions(config, REFRESH_PATH), maxAge: refreshMs });
+
+  res.cookie(SESSION_COOKIE, token, {
+    ...cookieSettings(config),
+    maxAge: config.jwtDays * MILLISECONDS_PER_DAY,
+  });
 }
 
-const revokeFamily = (familyId) =>
-  prisma.refreshToken.updateMany({ where: { familyId, revokedAt: null }, data: { revokedAt: new Date() } });
-
-const expired = () => new HttpError(401, "Your session has ended. Log in again.");
-
-/** Exchanges a refresh token for a new pair. Each token works once. */
-export async function rotateSession(res, config, token) {
-  if (!token) throw expired();
-  const row = await prisma.refreshToken.findUnique({ where: { tokenHash: hash(token) } });
-  if (!row || row.expiresAt <= new Date()) throw expired();
-
-  // Claim the token in one statement, so two simultaneous requests can't both use it.
-  const claimed = await prisma.refreshToken.updateMany({ where: { id: row.id, revokedAt: null }, data: { revokedAt: new Date() } });
-  if (claimed.count === 0) {
-    await revokeFamily(row.familyId);
-    throw expired();
-  }
-  await startSession(res, config, row.userId, row.familyId);
-  return row.userId;
+/** Logs out by removing the cookie. */
+export function endSession(res, config) {
+  res.clearCookie(SESSION_COOKIE, cookieSettings(config));
 }
 
-export async function endSession(token) {
-  if (!token) return;
-  const row = await prisma.refreshToken.findUnique({ where: { tokenHash: hash(token) } });
-  if (row) await revokeFamily(row.familyId);
-}
-
-export function readAccessToken(config, token) {
+/** Returns the user id from the request's cookie, or null when it is missing, fake or expired. */
+export function readSession(req, config) {
+  const token = req.cookies[SESSION_COOKIE];
   if (!token) return null;
+
   try {
-    return jwt.verify(token, config.jwtSecret, { algorithms: ["HS256"] }).sub;
+    const payload = jwt.verify(token, config.jwtSecret, { algorithms: ["HS256"] });
+    return payload.sub;
   } catch {
     return null;
   }
